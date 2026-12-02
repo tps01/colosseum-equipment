@@ -176,3 +176,23 @@ def test_catalog_token_must_come_from_the_vendor_and_model_fields() -> None:
 
 def test_different_models_tied_at_the_longest_length_do_not_match() -> None:
     assert classify_idn("Keysight,N9010AN9010B,1,1") is None
+
+def test_siglent_sdg7000a_family_identities() -> None:
+    # SDG7000A units report their own model code, not the series name.
+    for model_code in ("SDG7102A", "SDG7052A", "SDG7032A"):
+        match = classify_idn(f"Siglent Technologies,{model_code},SDG1XAAD4R0004,1.1.1.35T")
+        assert match is not None, model_code
+        assert (match.kind, match.model) == ("asg", "siglent-sdg7000a")
+
+
+def test_rigol_dsa832e_is_the_dsa800e_not_the_dsa832() -> None:
+    for identity in (
+        "RIGOL TECHNOLOGIES,DSA832E,DSA832E000001,00.01.02",
+        "RIGOL TECHNOLOGIES,DSA832E-TG,DSA832E000001,00.01.02",
+    ):
+        match = classify_idn(identity)
+        assert match is not None, identity
+        assert (match.kind, match.model) == ("speca", "rigol-dsa800e")
+    plain = classify_idn("RIGOL TECHNOLOGIES,DSA832,DSA8A000001,00.01.02")
+    assert plain is not None
+    assert plain.model == "rigol-dsa832"

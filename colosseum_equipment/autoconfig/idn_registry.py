@@ -60,6 +60,10 @@ _TIER1_RULES: tuple[_PatternRule, ...] = (
     _PatternRule("SDG2122X", "asg", "siglent-sdg2122x"),
     _PatternRule("SDG6052X", "asg", "siglent-sdg6052x"),
     _PatternRule("SDG6032X", "asg", "siglent-sdg6032x"),
+    # SDG7000A units report their model code (manual table), not the series name.
+    _PatternRule("SDG7102A", "asg", "siglent-sdg7000a"),
+    _PatternRule("SDG7052A", "asg", "siglent-sdg7000a"),
+    _PatternRule("SDG7032A", "asg", "siglent-sdg7000a"),
     _PatternRule("SDM3045X", "dmm", "siglent-sdm3045x"),
     _PatternRule("SDM3065X", "dmm", "siglent-sdm3065x"),
     _PatternRule("SDL1020X", "eload", "siglent-sdl1020x"),
@@ -168,6 +172,8 @@ _TIER1_RULES: tuple[_PatternRule, ...] = (
     _PatternRule("RSA306", "rtsa", "tektronix-rsa306"),
     _PatternRule("DSA815", "speca", "rigol-dsa815"),
     _PatternRule("DSA832", "speca", "rigol-dsa832"),
+    # DSA832E / DSA832E-TG contain DSA832; the longer token wins in the scan.
+    _PatternRule("DSA832E", "speca", "rigol-dsa800e"),
     _PatternRule("DSA875", "speca", "rigol-dsa875"),
     _PatternRule("E5071C", "vna", "keysight-e5071c"),
     _PatternRule("N5166B", "vsg", "keysight-n5166b"),
