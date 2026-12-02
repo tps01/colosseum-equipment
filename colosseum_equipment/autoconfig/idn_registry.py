@@ -3,7 +3,12 @@
 from __future__ import annotations
 
 import re
+from collections import deque
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
 
 
 @dataclass(frozen=True)
@@ -129,7 +134,6 @@ _TIER1_RULES: tuple[_PatternRule, ...] = (
     _PatternRule("U2000A", "pwrmeter", "keysight-u2000a"),
     _PatternRule("53220A", "freqcounter", "keysight-53220a"),
     _PatternRule("53230A", "freqcounter", "keysight-53230a"),
-    _PatternRule("IT8600", "eload", "itech-it8600"),
     _PatternRule("TTR500", "vna", "tektronix-ttr500"),
     _PatternRule("ADAURA", "attn", "adaura-r3"),
     _PatternRule("R3 ATT", "attn", "adaura-r3"),
@@ -262,6 +266,7 @@ _INVENTORY_MODELS: dict[str, tuple[str, str]] = {
     "RSA6114A": ("rtsa", "tektronix-rsa6114a"),
     "33250A": ("asg", "keysight-33250a"),
     "CG635": ("asg", "srs-cg635"),
+    "IT86": ("eload", "itech-it8600"),
     "2001": ("dmm", "keithley-2001"),
     "2100": ("dmm", "keithley-2100"),
     "34410A": ("dmm", "keysight-34410a"),
@@ -285,7 +290,6 @@ _INVENTORY_MODELS: dict[str, tuple[str, str]] = {
     "TDS3034B": ("oscope", "tektronix-tds3034b"),
     "E5052B": ("phasenoiseanalyzer", "keysight-e5052b"),
     "9115": ("psu", "bk-9115"),
-    "9115AT": ("psu", "bk-9115"),
     "E3644A": ("psu", "keysight-e3644a"),
     "N6705A": ("psu", "keysight-n6705a"),
     "HMP4040": ("psu", "rohde-hmp4040"),
@@ -333,7 +337,82 @@ _INVENTORY_VENDORS = {
     "gwinstek": ("GWINSTEK", "GOODWILL"),
     "ametek": ("AMETEK", "SORENSEN", "AMREL"),
     "bk": ("BKPRECISION",),
+    "itech": ("ITECH",),
 }
+
+def _alnum(text: str) -> str:
+    """Keep letters and digits; ``+`` reads as ``PLUS`` so ``SSA3021X+`` differs from ``SSA3021X``."""
+    return "".join(c for c in text.replace("+", "PLUS") if c.isalnum())
+
+
+def _build_catalog() -> dict[str, tuple[str, str, tuple[str, ...] | None]]:
+    """Map each alphanumeric needle to ``(kind, model, accepted vendors or None for any)``."""
+    catalog: dict[str, tuple[str, str, tuple[str, ...] | None]] = {
+        token: (kind, model, _INVENTORY_VENDORS[model.split("-", 1)[0]])
+        for token, (kind, model) in _INVENTORY_MODELS.items()
+    }
+    for rule in _TIER1_RULES:
+        catalog.setdefault(_alnum(rule.substring), (rule.kind, rule.model, None))
+    return catalog
+
+
+def _build_automaton(
+    needles: Iterable[str],
+) -> tuple[list[dict[str, int]], list[int], list[int], list[str]]:
+    """Return Aho-Corasick ``(goto, fail, output_link, word)`` tables for ``needles``."""
+    goto: list[dict[str, int]] = [{}]
+    word = [""]  # needle ending at each node, if any
+    for needle in needles:
+        node = 0
+        for char in needle:
+            if char not in goto[node]:
+                goto[node][char] = len(goto)
+                goto.append({})
+                word.append("")
+            node = goto[node][char]
+        word[node] = needle
+    fail = [0] * len(goto)
+    link = [0] * len(goto)  # nearest proper suffix node that ends a needle
+    queue = deque(goto[0].values())
+    while queue:
+        node = queue.popleft()
+        for char, child in goto[node].items():
+            state = fail[node]
+            while state and char not in goto[state]:
+                state = fail[state]
+            fail[child] = goto[state].get(char, 0)
+            link[child] = fail[child] if word[fail[child]] else link[fail[child]]
+            queue.append(child)
+    return goto, fail, link, word
+
+
+_CATALOG = _build_catalog()
+_GOTO, _FAIL, _LINK, _WORD = _build_automaton(_CATALOG)
+
+
+def _longest_catalog_match(vendor: str, text: str) -> IdnMatch | None:
+    """Return the longest catalog needle found in ``text`` whose vendor accepts ``vendor``.
+
+    One pass over ``text``. Different models tied at the longest length match nothing.
+    """
+    best_length = 0
+    best: set[tuple[str, str]] = set()
+    node = 0
+    for char in text:
+        while node and char not in _GOTO[node]:
+            node = _FAIL[node]
+        node = _GOTO[node].get(char, 0)
+        end = node if _WORD[node] else _LINK[node]
+        while end:
+            needle = _WORD[end]
+            kind, model, vendors = _CATALOG[needle]
+            if (vendors is None or vendor.startswith(vendors)) and len(needle) >= best_length:
+                if len(needle) > best_length:
+                    best_length, best = len(needle), set()
+                best.add((kind, model))
+            end = _LINK[end]
+    return IdnMatch(*next(iter(best))) if len(best) == 1 else None
+
 
 _LAMBDA_VENDOR = re.compile(r"(?:^|[^A-Z0-9])LAMBDA(?:[^A-Z0-9]|$)")
 # A digit is required so the word GENESYS is not a GEN rating.
@@ -357,19 +436,11 @@ def classify_idn(idn: str) -> IdnMatch | None:
     normalized = idn.strip().upper()
     if not normalized:
         return None
-    fields = normalized.split(",")
-    if len(fields) >= 2:
-        vendor = "".join(c for c in fields[0] if c.isalnum())
-        token = "".join(c for c in fields[1].removeprefix("MODEL ") if c.isalnum())
-        exact = _INVENTORY_MODELS.get(token)
-        if exact:
-            kind, model = exact
-            vendors = _INVENTORY_VENDORS[model.split("-", 1)[0]]
-            if vendor.startswith(vendors):
-                return IdnMatch(kind=kind, model=model)
-    for rule in _TIER1_RULES:
-        if rule.substring.upper() in normalized:
-            return IdnMatch(kind=rule.kind, model=rule.model)
+    fields = [_alnum(field) for field in normalized.split(",")[:2]]
+    # Vendor and model fields only: a short token must not win from a serial or firmware field.
+    match = _longest_catalog_match(fields[0], ",".join(fields))
+    if match:
+        return match
     if lambda_gen_identity(normalized):
         return IdnMatch(kind="psu", model="tdk-genesys")
     for rule in _TIER2_RULES:

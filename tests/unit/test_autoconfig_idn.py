@@ -111,6 +111,7 @@ def test_inventory_exact_models_resolve_to_registered_builders() -> None:
         "srs": "Stanford Research Systems",
         "teledyne": "Teledyne LeCroy",
         "bk": "B&K Precision",
+        "itech": "ITECH",
     }
     for token, (kind, model) in _INVENTORY_MODELS.items():
         vendor = manufacturers[model.split("-", 1)[0]]
@@ -133,8 +134,17 @@ def test_bk_9115_and_keithley_2260b_identities() -> None:
     at = classify_idn("B&K Precision,9115-AT,1,1.00")
     assert at is not None
     assert at.model == "bk-9115"
+    # Issue 167: the bench unit puts the BK prefix in the model field.
+    for identity in (
+        "BK PRECISION, BK9115, 600422016726740093, 0.02-0.02",
+        "B&K Precision,BK9115-AT,1,1.00",
+    ):
+        match = classify_idn(identity)
+        assert match is not None, identity
+        assert (match.kind, match.model) == ("psu", "bk-9115")
     assert classify_idn("ACME,WIDGET,9115,1") is None
     assert classify_idn("UNRELATED,9115,123,1.0") is None
+    assert classify_idn("B&K Precision,9116,123,1.0") is None
     for identity in (
         "KEITHLEY INSTRUMENTS INC.,MODEL 2260B-30-72,01234567,01.02",
         "Keithley Instruments, 2260B-80-13, 1, 1.0",
@@ -145,6 +155,24 @@ def test_bk_9115_and_keithley_2260b_identities() -> None:
         assert (match.kind, match.model) == ("psu", "keithley-2260b")
 
 
-def test_inventory_suffixes_do_not_match_different_hardware() -> None:
-    assert classify_idn("Keysight,N9010B-OTHER,1,1") is None
-    assert classify_idn("Keysight,N5245B-UNKNOWN,1,1") is None
+def test_itech_it8600_members_match_the_series() -> None:
+    for member in ("IT8615", "IT8616"):
+        match = classify_idn(f"ITECH,{member},123,1.0")
+        assert match is not None, member
+        assert (match.kind, match.model) == ("eload", "itech-it8600")
+    chroma = classify_idn("CHROMA,8600,123,1.0")
+    assert chroma is not None
+    assert chroma.model == "chroma-8600"
+
+
+def test_catalog_token_must_come_from_the_vendor_and_model_fields() -> None:
+    # Family variants share the base model's SCPI; other vendors and serials never match.
+    variant = classify_idn("Keysight,N9010B-OTHER,1,1")
+    assert variant is not None
+    assert variant.model == "keysight-n9010b"
+    assert classify_idn("Keysight,WIDGET,N9010B,1") is None
+    assert classify_idn("UNRELATED,N9010B,1,1") is None
+
+
+def test_different_models_tied_at_the_longest_length_do_not_match() -> None:
+    assert classify_idn("Keysight,N9010AN9010B,1,1") is None

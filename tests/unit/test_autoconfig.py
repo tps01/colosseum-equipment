@@ -1011,3 +1011,54 @@ def test_linux_serial_alias_can_succeed_after_visa_target_fails(monkeypatch) -> 
     )
     assert len(result.assignments) == 1
     assert result.assignments[0].port == alias
+
+
+def test_default_open_serial_sets_read_and_write_timeouts(monkeypatch) -> None:
+    import serial
+    from colosseum_equipment.autoconfig.discovery import _default_open_serial
+
+    seen: dict[str, object] = {}
+
+    class _Port:
+        def __init__(self, **kwargs: object) -> None:
+            seen.update(kwargs)
+
+    monkeypatch.setattr(serial, "Serial", _Port)
+    assert isinstance(_default_open_serial("COM3", 115200, 0.5), _Port)
+    assert seen == {"port": "COM3", "baudrate": 115200, "timeout": 0.5, "write_timeout": 0.5}
+
+
+def test_unresponsive_com_port_is_skipped_instead_of_hanging(monkeypatch) -> None:
+    import threading
+
+    import serial
+
+    release = threading.Event()
+
+    class _HungPort:
+        def __init__(self, **kwargs: object) -> None:
+            release.wait(30)
+
+        def close(self) -> None:
+            pass
+
+    monkeypatch.setattr(serial, "Serial", _HungPort)
+    done: list[object] = []
+
+    def run() -> None:
+        try:
+            _discover(
+                _FakeResourceManager({"GPIB0::1::INSTR": "Keysight Technologies,EDU34450A,1,1"}),
+                list_comports=lambda: [_ComPort("COM33"), _ComPort("COM34")],
+                timeout=0.05,
+            )
+            done.append("ok")
+        except Exception as exc:  # noqa: BLE001
+            done.append(exc)
+
+    worker = threading.Thread(target=run, daemon=True)
+    worker.start()
+    worker.join(10)
+    release.set()
+    assert not worker.is_alive(), "autoconfig blocked on a COM port that never opened"
+    assert done == ["ok"]
