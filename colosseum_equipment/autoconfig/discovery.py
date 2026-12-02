@@ -14,6 +14,7 @@ from __future__ import annotations
 import contextlib
 import math
 import re
+import threading
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from enum import Enum, auto
@@ -407,9 +408,37 @@ class _SerialHit:
 
 
 def _default_open_serial(port: str, baudrate: int, timeout: float) -> object:
+    """Open ``port`` with read/write timeouts; raise ``TimeoutError`` if the open itself hangs."""
     import serial
 
-    return serial.Serial(port=port, baudrate=baudrate, timeout=timeout)
+    state: dict[str, Any] = {"abandoned": False}
+    lock = threading.Lock()
+
+    def open_port() -> None:
+        try:
+            state["port"] = serial.Serial(
+                port=port,
+                baudrate=baudrate,
+                timeout=timeout,
+                write_timeout=timeout,
+            )
+        except BaseException as exc:  # noqa: BLE001
+            state["error"] = exc
+            return
+        with lock:
+            if state["abandoned"]:
+                state["port"].close()  # opened after the caller gave up
+
+    opener = threading.Thread(target=open_port, daemon=True)
+    opener.start()
+    opener.join(timeout)
+    with lock:
+        if opener.is_alive():
+            state["abandoned"] = True
+            raise TimeoutError(f"opening {port} timed out after {timeout}s")
+    if "error" in state:
+        raise state["error"]
+    return state["port"]
 
 
 def _default_gpib_board_present() -> bool:
