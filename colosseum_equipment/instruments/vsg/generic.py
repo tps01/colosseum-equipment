@@ -23,6 +23,8 @@ if TYPE_CHECKING:
         "ftp_host",
         "ftp_user",
         "ftp_password",
+        "list_dwell_s",
+        "rf_channel",
     ),
 )
 @best_effort_commands
@@ -30,6 +32,24 @@ class GenericVSG(ScpiInstrumentMixin):
     """Generic SCPI vector/signal generator (IEEE 488.2 + SCPI-99 mnemonics)."""
 
     _model = "generic"
+    # Waveform transfer layout; Keysight classes override the byte order and directory.
+    _iq_byte_order = "little"
+    _ftp_dir = "/USER/BBG1/WAVEFORM"
+    _identity_cache: str | None = None
+
+    def _identity(self) -> str:
+        """``*IDN?`` reply, queried once per instrument."""
+        if self._identity_cache is None:
+            self._identity_cache = self._scpi.query("*IDN?")
+        return self._identity_cache
+
+    def _installed_options(self) -> set[str]:
+        return {item.strip().strip('"').upper() for item in self._scpi.query("*OPT?").split(",")}
+
+    def _require_option(self, operation: str, options: set[str] | frozenset[str]) -> None:
+        """Raise before any other I/O unless ``*OPT?`` lists one of ``options``."""
+        if not self._installed_options() & options:
+            unsupported(self._model, operation, detail=f"requires installed option {'/'.join(sorted(options))}")
 
     def __init__(self, transport: Transport, config: dict[str, Any]) -> None:
         self._scpi = SCPIHelper(transport)
@@ -86,6 +106,8 @@ class GenericVSG(ScpiInstrumentMixin):
             remote_name,
             first_last_blanking=first_last_blanking,
             method=method,
+            byte_order=self._iq_byte_order,
+            ftp_dir=self._ftp_dir,
         )
 
     def delete_waveform(self, remote_name: str) -> None:

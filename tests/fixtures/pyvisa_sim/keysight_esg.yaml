@@ -17,6 +17,13 @@ devices:
       - q: "*CLS"
       - q: "*OPC?"
         r: "1"
+      - q: "*OPT?"
+        r: "601"
+      - q: "UNIT:POW?"
+        r: "DBM"
+      - q: "UNIT:POW DBM"
+      - q: "POW:MODE FIX"
+      - q: "FREQ:MODE CW"
       - q: "SYST:ERR?"
         r: "0,No error"
       - q: "RAD:ARB:STAT 1"
@@ -44,7 +51,7 @@ devices:
           q: "POW:AMPL?"
           r: "{:.3f}"
         setter:
-          q: "POW:AMPL {:.3f}"
+          q: "POW:AMPL {:.3f}DBM"
         specs:
           type: float
       output_state:

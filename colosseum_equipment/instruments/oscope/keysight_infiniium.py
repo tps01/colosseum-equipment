@@ -13,11 +13,12 @@ from typing import Any
 
 from colosseum_equipment.exceptions import EquipmentCapabilityError, EquipmentResponseError, EquipmentTimeoutError
 from colosseum_equipment.instruments._capabilities import supported_commands
+from colosseum_equipment.instruments.oscope._family import analog_source
 from colosseum_equipment.instruments.oscope.generic import GenericOscope
-from colosseum_equipment.instruments.registry import instrument_model
+from colosseum_equipment.instruments.registry import _confirmed_generic_commands, instrument_model
 
 
-@instrument_model("oscope", "keysight-dsaz204a", "keysight-dsa71254", "keysight-mxr104b", "keysight-mxr404b")
+@instrument_model("oscope", "keysight-dsaz204a", "keysight-mxr104b", "keysight-mxr404b")
 @supported_commands(
     "set_channel_display",
     "get_channel_display",
@@ -49,6 +50,17 @@ from colosseum_equipment.instruments.registry import instrument_model
     "measure_fall_time_s",
     "save_waveform",
 )
+@_confirmed_generic_commands(
+    "set_channel_display",
+    "get_channel_display",
+    "set_channel_scale_v",
+    "get_channel_scale_v",
+    "set_channel_offset_v",
+    "get_channel_offset_v",
+    "set_timebase_scale",
+    "acquire",
+    "save_waveform",
+)
 class KeysightInfiniium(GenericOscope):
     """ADER is read-to-clear, so completion is latched for repeated fetches."""
 
@@ -74,6 +86,19 @@ class KeysightInfiniium(GenericOscope):
         if token is None:
             raise EquipmentCapabilityError(f"unsupported trigger mode {mode!r}")
         self._scpi.write(f"TRIG:SWE {token}")
+
+    def set_trigger_source(self, source: str) -> None:
+        # Only the analog channels are documented for every Infiniium model here.
+        ch = analog_source(source, 4, self._model, ("CHAN", "CH", "C"))
+        self._scpi.write("TRIG:MODE EDGE")
+        self._scpi.write(f"TRIG:EDGE:SOUR CHAN{ch}")
+
+    def set_trigger_slope(self, slope: str) -> None:
+        token = {"rising": "POS", "pos": "POS", "falling": "NEG", "neg": "NEG"}.get(slope.lower())
+        if token is None:
+            raise EquipmentCapabilityError(f"unsupported edge slope {slope!r}")
+        self._scpi.write("TRIG:MODE EDGE")
+        self._scpi.write(f"TRIG:EDGE:SLOP {token}")
 
     def set_trigger_level_v(self, level_v: float) -> None:
         source = self._scpi._setting_value("TRIG:EDGE:SOUR?").upper()

@@ -1,6 +1,8 @@
 I/O config
 ==========
 
+See :doc:`/api/io` for adapter capabilities and :ref:`io-digilent-ad3` for Analog Discovery 3 setup.
+
 One row uses ``[io.dio]`` (and the same form for ``i2c``, ``spi``,
 ``analyzer``, and ``onewire``). ``[[io.dio]]`` is for a file that shows two
 or more DIO rows. The id field is required when the section is present. No

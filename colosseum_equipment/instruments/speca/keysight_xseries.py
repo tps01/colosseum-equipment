@@ -11,7 +11,7 @@ import math
 from colosseum_equipment.exceptions import EquipmentResponseError
 from colosseum_equipment.instruments._capabilities import supported_commands, unsupported
 from colosseum_equipment.instruments.registry import _confirmed_generic_commands, instrument_model
-from colosseum_equipment.instruments.speca.generic import GenericSpecA
+from colosseum_equipment.instruments.speca._markers import ModeMarkerSpecA
 from colosseum_equipment.instruments.speca.trace_csv import frequency_axis, parse_trace_amplitudes
 
 
@@ -70,8 +70,10 @@ _SPECTRUM_COMMANDS = (
 )
 @supported_commands(*_SPECTRUM_COMMANDS)
 @_confirmed_generic_commands(*_SPECTRUM_COMMANDS)
-class KeysightSpectrumAnalyzer(GenericSpecA):
+class KeysightSpectrumAnalyzer(ModeMarkerSpecA):
     """Spectrum mode only; scalar markers and linear-frequency trace CSV."""
+
+    _marker_count = 12
 
     def align_all(self) -> None:
         if self._model == "keysight-e4440a":
@@ -102,37 +104,7 @@ class KeysightSpectrumAnalyzer(GenericSpecA):
 
     def _marker(self, marker: int) -> str:
         self._expanded("extended_marker_control")
-        if isinstance(marker, bool) or not isinstance(marker, int) or not 1 <= marker <= 12:
-            raise ValueError("X-Series marker number must be 1..12")
-        return f"CALC:MARK{marker}"
-
-    def next_peak_right(self, marker: int = 1) -> None:
-        self._scpi.write(f"{self._marker(marker)}:MAX:RIGH")
-
-    def next_peak_left(self, marker: int = 1) -> None:
-        self._scpi.write(f"{self._marker(marker)}:MAX:LEFT")
-
-    def next_highest_peak(self, marker: int = 1) -> None:
-        self._scpi.write(f"{self._marker(marker)}:MAX:NEXT")
-
-    def set_marker_to_center(self, marker: int = 1) -> None:
-        command = self._marker(marker)
-        center = self._scpi.query_float("FREQ:CENT?")
-        self._scpi.write(f"{command}:X {center:.6f}")
-
-    def toggle_delta_marker(self, marker: int, enabled: bool) -> None:
-        self._scpi.write(f"{self._marker(marker)}:MODE {'DELT' if enabled else 'POS'}")
-
-    def measure_marker_delta_frequency(self, marker: int = 1) -> float:
-        command = self._marker(marker)
-        self._scpi.require_setting(f"{command}:MODE?", "DELT")
-        return self._scpi.query_float(f"{command}:X?")
-
-    def measure_marker_delta_power(self, marker: int = 1) -> float:
-        command = self._marker(marker)
-        self._scpi.require_setting("UNIT:POW?", "DBM")
-        self._scpi.require_setting(f"{command}:MODE?", "DELT")
-        return self._scpi.query_float(f"{command}:Y?")
+        return super()._marker(marker)
 
     def set_trace_mode(self, trace: int, mode: str) -> None:
         self._expanded("set_trace_mode")

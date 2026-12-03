@@ -56,7 +56,8 @@ def acquire(*, oscope_id: int, timeout_s: float = 10.0) -> str:
     :param timeout_s: Maximum wait in seconds. Expiration does not establish that the operation
         completed. Default: ``10.0``.
 
-    :returns: Capture identifier string after single acquisition completes.
+    :returns: Capture identifier string after single acquisition completes. A named model
+        completes on its own acquisition state; the ``generic`` profile uses ``*OPC?``.
     """
     _logger.info("Acquiring waveform on scope %s", oscope_id)
     return str(_inst(oscope_id).acquire(timeout_s=timeout_s))
@@ -325,6 +326,9 @@ def run(*, oscope_id: EquipmentId) -> None:
 def save_screenshot(*, oscope_id: int, path: str, key: str = "") -> None:
     """Save a screen capture under the run directory.
 
+    Models without a documented image command refuse this before any I/O. The extension must
+    match the model's image format (for example ``.bmp`` on the legacy Siglent SDS1000X-E).
+
     :param oscope_id: Configured ``equipment.oscope`` ID.
     :param path: Destination file path, absolute or relative to the active run output directory;
         requires artifacts enabled.
@@ -338,6 +342,9 @@ def save_screenshot(*, oscope_id: int, path: str, key: str = "") -> None:
 @command
 def save_waveform(*, oscope_id: int, channel: int, path: str, key: str = "") -> None:
     """Download waveform with preamble metadata and register an artifact.
+
+    Named models require a capture armed by this driver and not yet stopped. The instrument's
+    waveform-transfer settings are restored afterwards.
 
     :param oscope_id: Configured ``equipment.oscope`` ID.
     :param channel: Physical channel, numbered from 1. Defaults to 1; valid channels depend on
@@ -438,7 +445,8 @@ def set_channel_impedance(*, oscope_id: EquipmentId, channel: int, ohms: float) 
     :param oscope_id: Configured ``equipment.oscope`` ID.
     :param channel: Physical channel, numbered from 1. Defaults to 1; valid channels depend on
         the configured model and fitted modules.
-    :param ohms: Impedance in ohms. The configured model determines the accepted values.
+    :param ohms: Impedance in ohms. The configured model determines the accepted values; models
+        without a documented impedance command refuse the call.
     """
     _logger.info("Setting impedance on scope %s channel %s to %s ohms", oscope_id, channel, ohms)
     _inst(oscope_id).set_channel_impedance(channel, ohms)

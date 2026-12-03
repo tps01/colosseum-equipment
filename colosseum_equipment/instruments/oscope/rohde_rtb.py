@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any
 from colosseum_equipment.exceptions import EquipmentCapabilityError, EquipmentResponseError, EquipmentTimeoutError
 from colosseum_equipment.instruments._capabilities import supported_commands
 from colosseum_equipment.instruments.oscope.generic import GenericOscope, _parse_ascii_waveform
-from colosseum_equipment.instruments.registry import instrument_model
+from colosseum_equipment.instruments.registry import _confirmed_generic_commands, instrument_model
 
 if TYPE_CHECKING:
     from colosseum_equipment.transports.base import Transport
@@ -42,6 +42,15 @@ if TYPE_CHECKING:
     "single_acquire",
     "get_acquire_state",
     "wait_complete",
+    "acquire",
+    "save_waveform",
+)
+@_confirmed_generic_commands(
+    "set_channel_scale_v",
+    "get_channel_scale_v",
+    "set_channel_offset_v",
+    "get_channel_offset_v",
+    "set_timebase_scale",
     "acquire",
     "save_waveform",
 )
@@ -138,8 +147,7 @@ class RohdeRtbRtm(GenericOscope):
         unit = self._scpi._setting_value(f"PROB{ch}:SET:ATT:UNIT?").strip('"').upper()
         if unit != "V":
             raise EquipmentCapabilityError("voltage waveform export requires a voltage probe unit")
-        with self._scpi.temporary_settings(('FORM', 'ASC')):
-            self._scpi.write(f"CHAN{ch}:DATA:POIN MAX")
+        with self._scpi.temporary_settings(("FORM", "ASC"), (f"CHAN{ch}:DATA:POIN", "MAX")):
             header = self._scpi._setting_value(f"CHAN{ch}:DATA:HEAD?").split(",")
             if len(header) != 4:
                 raise EquipmentResponseError("expected four waveform header fields")
@@ -165,6 +173,15 @@ class RohdeRtbRtm(GenericOscope):
             }
 
 
+_EXPORT_SWITCHES = (
+    ("EXP:WAV:MULT", "OFF"),
+    ("EXP:WAV:INCX", "OFF"),
+    ("EXP:WAV:RAW", "OFF"),
+    ("EXP:WAV:SCOP", "WFM"),
+    ("FORM", "ASC"),
+)
+
+
 @instrument_model("oscope", "rohde-rte1204", "rohde-rtp164")
 @supported_commands(
     "set_channel_display",
@@ -181,6 +198,15 @@ class RohdeRtbRtm(GenericOscope):
     "arm_single",
     "single_acquire",
     "wait_complete",
+    "acquire",
+    "save_waveform",
+)
+@_confirmed_generic_commands(
+    "set_channel_scale_v",
+    "get_channel_scale_v",
+    "set_channel_offset_v",
+    "get_channel_offset_v",
+    "set_timebase_scale",
     "acquire",
     "save_waveform",
 )
@@ -280,9 +306,6 @@ class RohdeRteRtp(GenericOscope):
         unit = self._scpi._setting_value(f"PROB{ch}:SET:ATT:UNIT?").strip('"').upper()
         if unit != "V":
             raise EquipmentCapabilityError("voltage CSV requires a voltage probe unit")
-        # These export switches also affect DATA? replies, not just saved files.
-        for command in ("EXP:WAV:MULT OFF", "EXP:WAV:INCX OFF", "EXP:WAV:RAW OFF", "EXP:WAV:SCOP WFM", "FORM ASC"):
-            self._scpi.write(command)
         return ch, prefix
 
     def _parse_waveform_header(self, prefix: str) -> tuple[float, float, int]:
@@ -301,8 +324,10 @@ class RohdeRteRtp(GenericOscope):
 
     def _read_waveform_points(self, channel: int) -> tuple[list[float], dict[str, Any]]:
         ch, prefix = self._waveform_export_preflight(channel)
-        start, stop, count = self._parse_waveform_header(prefix)
-        values = _parse_ascii_waveform(self._scpi._setting_value(f"{prefix}:DATA?"), points_expected=count)
+        # These export switches also affect DATA? replies, not just saved files.
+        with self._scpi.temporary_settings(*_EXPORT_SWITCHES):
+            start, stop, count = self._parse_waveform_header(prefix)
+            values = _parse_ascii_waveform(self._scpi._setting_value(f"{prefix}:DATA?"), points_expected=count)
         if len(values) != count or not all(math.isfinite(v) for v in values):
             raise EquipmentResponseError("invalid waveform values or count")
         # The native header defines Stop as the time of the LAST sample.

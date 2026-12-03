@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import pytest
 from colosseum_equipment.autoconfig.idn_registry import classify_idn
 
 
@@ -20,6 +21,14 @@ def test_tier1_vendor_models() -> None:
     assert match is not None
     assert match.kind == "vsg"
     assert match.model == "keysight-esg"
+
+
+@pytest.mark.parametrize("model", ["DSA71254", "DSA71254B", "DSA71254C"])
+def test_dsa71254_is_tektronix_and_a_keysight_reply_is_not_classified(model: str) -> None:
+    match = classify_idn(f"TEKTRONIX,{model},B010001,CF:91.1CT FV:6.7.0")
+    assert match is not None
+    assert (match.kind, match.model) == ("oscope", "tektronix-dsa71254")
+    assert classify_idn(f"Keysight Technologies,{model},US1,1.0") is None
 
 
 def test_tier2_generic_heuristics() -> None:
@@ -196,3 +205,37 @@ def test_rigol_dsa832e_is_the_dsa800e_not_the_dsa832() -> None:
     plain = classify_idn("RIGOL TECHNOLOGIES,DSA832,DSA8A000001,00.01.02")
     assert plain is not None
     assert plain.model == "rigol-dsa832"
+
+
+def test_dp2031_resolves_to_the_dp2000_profile_and_spd3303x_c_stays_generic() -> None:
+    dp = classify_idn("RIGOL TECHNOLOGIES,DP2031,DP2A000000001,00.01.01")
+    assert dp is not None
+    assert (dp.kind, dp.model) == ("psu", "rigol-dp2000")
+    spd = classify_idn("Siglent Technologies,SPD3303X-C,SPD3XXXX0000001,1.01.01.02.05R1")
+    assert spd is not None
+    assert (spd.kind, spd.model) == ("psu", "generic")
+
+@pytest.mark.parametrize(
+    ("idn", "model"),
+    [
+        ("Rigol Technologies,DSG815,DSG8A1,00.01", "rigol-dsg800"),
+        ("Rigol Technologies,DSG830,DSG8A2,00.01", "rigol-dsg800"),
+        ("Rigol Technologies,DSG5122,DSG5A1,00.01", "rigol-dsg5000"),
+        ("Rigol Technologies,DSG5208,DSG5A2,00.01", "rigol-dsg5000"),
+        ("Rigol Technologies,DSG3060,DSG3A1,00.01", "rigol-dsg3060"),
+        ("Rigol Technologies,DSG3060B,DSG3B1,00.01", "rigol-dsg3060b"),
+        ("Rigol Technologies,DSG3136B,DSG3B2,00.01", "rigol-dsg3136b"),
+        ("Siglent Technologies,SSG3021X,SSG3X1,1.01", "siglent-ssg3000x"),
+        ("Siglent Technologies,SSG3032X,SSG3X2,1.01", "siglent-ssg3000x"),
+        ("Siglent Technologies,SSG5060X-V,SSG5X1,1.01", "siglent-ssg5000x"),
+        ("Siglent Technologies,SSG6082A,SSG6A1,1.01", "siglent-ssg6000a"),
+    ],
+)
+def test_rigol_and_siglent_vsg_families_classify(idn: str, model: str) -> None:
+    match = classify_idn(idn)
+    assert match is not None
+    assert (match.kind, match.model) == ("vsg", model)
+
+
+def test_vsg_family_needles_ignore_serial_numbers() -> None:
+    assert classify_idn("Acme,Unknown1,SSG5000001,1.0") is None

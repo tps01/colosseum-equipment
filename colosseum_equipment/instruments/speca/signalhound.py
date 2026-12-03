@@ -10,14 +10,13 @@ import math
 
 from colosseum_equipment.exceptions import EquipmentCapabilityError, EquipmentResponseError
 from colosseum_equipment.instruments._capabilities import supported_commands
-from colosseum_equipment.instruments.registry import instrument_model
+from colosseum_equipment.instruments.registry import _confirmed_generic_commands, instrument_model
 from colosseum_equipment.instruments.speca.generic import GenericSpecA
 from colosseum_equipment.instruments.speca.trace_csv import parse_trace_amplitudes
 
 
 
-@instrument_model("speca", "signalhound-bb60c-spike", "signalhound-sm200c-spike")
-@supported_commands(
+_COMMANDS = (
     "set_center_frequency",
     "set_start_frequency",
     "set_stop_frequency",
@@ -35,8 +34,20 @@ from colosseum_equipment.instruments.speca.trace_csv import parse_trace_amplitud
     "measure_center_frequency_hz",
     "measure_trace_power_at_frequency",
 )
+
+
+@instrument_model("speca", "signalhound-bb60c-spike", "signalhound-sm200c-spike")
+@supported_commands(*_COMMANDS)
+@_confirmed_generic_commands(*_COMMANDS)
 class SignalHoundSpike(GenericSpecA):
-    """Swept SA mode and write traces only; no min/max-pair ambiguity."""
+    """Swept SA mode and write traces only; no min/max-pair ambiguity.
+
+    The resource is the Spike application's SCPI TCP socket (default port 5025) on the host
+    running Spike, never the analyzer itself. The BB60C reaches that host over USB; the SM200C
+    has its own 10 GbE address that Spike uses, which is not the SCPI endpoint. Record the
+    hardware model and Spike version with any result. ``wait_complete`` waits on one
+    ``*OPC?`` for the acquisition that started it.
+    """
 
 
     def single_sweep(self) -> None:
