@@ -150,3 +150,108 @@ def test_open_transport_asrl_wrapped_usbtmc_bypasses_visa() -> None:
         open_transport("psu", 1, {"resource": "ASRL/dev/usbtmc1::INSTR"})
     usbtmc_cls.assert_called_once_with("/dev/usbtmc1", timeout=5.0)
     visa_cls.assert_not_called()
+
+
+def _psu_open(config: dict[str, object]) -> dict[str, object]:
+    with patch("colosseum_equipment.transports.visa.VISATransport") as visa_cls:
+        visa_cls.return_value = object()
+        open_transport("psu", 1, config)
+    return {**visa_cls.call_args.kwargs, "resource": visa_cls.call_args.args[0]}
+
+
+@pytest.mark.parametrize(
+    ("config", "baudrate", "line_ending"),
+    [
+        ({"model": "rigol-dp711", "port": "COM3", "driver": "serial"}, 9600, "\n"),
+        ({"model": "rigol-dp712", "resource": "ASRL3::INSTR"}, 9600, "\n"),
+        ({"model": "rigol-dp711", "port": "COM3", "driver": "serial", "baudrate": 19200, "line_ending": "crlf"}, 19200, "\r\n"),
+        ({"model": "rigol-dp832", "port": "COM3", "driver": "serial"}, 115200, "\r\n"),
+        ({"model": "bk-9115", "port": "COM3", "driver": "serial"}, 115200, "\r\n"),
+        ({"model": "bk-9115", "resource": "ASRL3::INSTR"}, None, "\r\n"),
+        ({"model": "rigol-dp2000", "port": "COM3", "driver": "serial", "baudrate": 9600, "line_ending": "lf"}, 9600, "\n"),
+    ],
+)
+def test_psu_serial_profile_sets_documented_baud_and_line_ending(
+    config: dict[str, object], baudrate: int | None, line_ending: str,
+) -> None:
+    opened = _psu_open(config)
+    assert opened["baudrate"] == baudrate
+    assert opened["line_ending"] == line_ending
+
+
+@pytest.mark.parametrize(
+    "config",
+    [
+        {"model": "bk-9115", "resource": "GPIB0::5::INSTR"},
+        {"model": "bk-9115", "resource": "TCPIP0::192.0.2.1::INSTR"},
+        {"model": "keithley-2260b", "resource": "TCPIP0::192.0.2.1::2268::INSTR"},
+        {"model": "rigol-dp932a", "resource": "TCPIP0::192.0.2.1::INSTR"},
+    ],
+)
+def test_psu_profile_leaves_non_serial_sessions_alone(config: dict[str, object]) -> None:
+    assert "line_ending" not in _psu_open(config)
+
+
+def test_keithley_2260b_raw_socket_uses_lf() -> None:
+    opened = _psu_open({"model": "keithley-2260b", "resource": "TCPIP0::192.0.2.1::2268::SOCKET"})
+    assert opened["line_ending"] == "\n"
+    assert opened["line_mode"] is False
+
+
+@pytest.mark.parametrize(
+    "config",
+    [
+        {"model": "rigol-dp2000", "port": "COM3", "driver": "serial"},
+        {"model": "rigol-dp2000", "port": "COM3", "driver": "serial", "baudrate": 9600},
+        {"model": "rigol-dp2000", "resource": "ASRL3::INSTR", "line_ending": "lf"},
+        {"model": "bk-9115", "port": "COM3", "driver": "serial", "line_ending": "cr"},
+    ],
+)
+def test_psu_serial_without_stated_framing_or_with_bad_line_ending_fails_closed(
+    config: dict[str, object],
+) -> None:
+    with patch("colosseum_equipment.transports.visa.VISATransport") as visa_cls, pytest.raises(ProceduralFault):
+        open_transport("psu", 1, config)
+    visa_cls.assert_not_called()
+
+def _vsg_open(config: dict[str, object]) -> dict[str, object]:
+    with patch("colosseum_equipment.transports.visa.VISATransport") as visa_cls:
+        visa_cls.return_value = object()
+        open_transport("vsg", 1, config)
+    return {**visa_cls.call_args.kwargs, "resource": visa_cls.call_args.args[0]}
+
+
+@pytest.mark.parametrize(
+    ("config", "baudrate", "line_ending"),
+    [
+        ({"model": "keysight-esg", "port": "COM3", "driver": "serial"}, 9600, "\n"),
+        ({"model": "rohde-smiq04b", "resource": "ASRL3::INSTR"}, 9600, None),
+        ({"model": "keysight-esg", "port": "COM3", "driver": "serial", "baudrate": 19200, "line_ending": "crlf"}, 19200, "\r\n"),
+        ({"model": "rigol-dsg3030", "port": "COM3", "driver": "serial", "baudrate": 115200, "line_ending": "lf"}, 115200, "\n"),
+        ({"model": "siglent-ssg5000x", "resource": "ASRL3::INSTR", "baudrate": 9600, "line_ending": "crlf"}, 9600, "\r\n"),
+    ],
+)
+def test_vsg_serial_profile_sets_documented_baud_and_line_ending(
+    config: dict[str, object], baudrate: int, line_ending: str | None,
+) -> None:
+    opened = _vsg_open(config)
+    assert opened["baudrate"] == baudrate
+    assert opened.get("line_ending") == line_ending
+
+
+@pytest.mark.parametrize(
+    "model",
+    [
+        "rigol-dsg3030", "rigol-dsg3060", "rigol-dsg3060b", "rigol-dsg3136b", "rigol-dsg800",
+        "rigol-dsg5000", "siglent-ssg3000x", "siglent-ssg5000x", "siglent-ssg6000a",
+    ],
+)
+@pytest.mark.parametrize("framing", [{}, {"baudrate": 9600}, {"line_ending": "lf"}])
+def test_dsg_and_ssg_serial_fail_closed_without_stated_framing(model: str, framing: dict[str, object]) -> None:
+    with patch("colosseum_equipment.transports.visa.VISATransport") as visa_cls, pytest.raises(ProceduralFault):
+        open_transport("vsg", 1, {"model": model, "port": "COM3", "driver": "serial", **framing})
+    visa_cls.assert_not_called()
+
+
+def test_dsg_network_sessions_ignore_serial_profile() -> None:
+    assert "line_ending" not in _vsg_open({"model": "rigol-dsg3030", "resource": "TCPIP0::192.0.2.1::INSTR"})

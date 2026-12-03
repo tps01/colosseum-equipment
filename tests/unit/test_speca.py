@@ -7,6 +7,7 @@ from unittest.mock import Mock
 
 import numpy as np
 import pytest
+from colosseum_equipment.exceptions import EquipmentCapabilityError, EquipmentResponseError, EquipmentTimeoutError
 from colosseum_equipment.instruments.factory import build_instrument
 from colosseum_equipment.instruments.speca.bandwidth import measure_bandwidth_hz
 from colosseum_equipment.instruments.speca.generic import GenericSpecA
@@ -310,9 +311,9 @@ def test_generic_speca_control_commands_write_scpi() -> None:
         "FREQ:STOP 2000000000.000000",
         "CALC:MARK1:STAT ON",
         "CALC:MARK2:STAT OFF",
+        "CALC:MARK1:MAX:RIGH",
+        "CALC:MARK1:MAX:LEFT",
         "CALC:MARK1:MAX:NEXT",
-        "CALC:MARK1:MAX:PREV",
-        "CALC:MARK1:MAX:NH",
         "SWE:POIN 801",
         "TRIG:DEL:STAT ON",
         "TRIG:DEL 0.001000000",
@@ -432,11 +433,13 @@ def test_trace_export_and_close_preserve_acquisition_and_display(unit_runtime_co
         'FREQ:CENT?': '100', 'FREQ:SPAN?': '20',
         'SENS:FREQ:CENT?': '100', 'SENS:FREQ:SPAN?': '20',
         'TRAC:DATA? TRACE1': '-30,-10,-30', '*OPC?': '1',
+        'UNIT:POW?': 'DBM', 'SENS:SWE:POIN?': '3', 'FORM:DATA?': 'ASC',
     })
     inst = build_instrument('speca', 1, {'model': model}, transport)
     inst.save_trace_data('traces/passive.csv')
     inst.close()
-    assert transport.written == []
+    # Only the temporary transfer-format selection and its restore; no acquisition or display change.
+    assert transport.written == ([] if model == 'generic' else ['FORM:DATA ASC', 'FORM:DATA ASC'])
 
 
 def test_explicit_sweep_still_initiates_and_toml_configuration_is_retained():
@@ -446,3 +449,96 @@ def test_explicit_sweep_still_initiates_and_toml_configuration_is_retained():
     transport.written.clear()
     inst.single_sweep()
     assert transport.written == ['INIT:CONT OFF', 'INIT:IMM']
+
+def test_generic_marker_to_center_reads_center_without_retuning() -> None:
+    transport = RfStubTransport({"FREQ:CENT?": "2.5e9"})
+    inst = build_instrument("speca", 1, {"model": "generic"}, transport)
+    inst.set_marker_to_center(2)
+    assert transport.written == ["CALC:MARK2:X 2500000000.000000"]
+
+
+class _TimeoutTransport(RfStubTransport):
+    def __init__(self, responses=None, *, fail: bool = False) -> None:
+        super().__init__(responses)
+        self.fail = fail
+        self.queries: list[str] = []
+        self.timeouts: list[float] = []
+        self._timeout = 5.0
+        self.flushed = 0
+
+    def query(self, data: str) -> str:
+        self.queries.append(data)
+        if self.fail:
+            raise TimeoutError("read timed out")
+        return super().query(data)
+
+    def set_timeout_s(self, timeout_s: float) -> None:
+        self.timeouts.append(timeout_s)
+        self._timeout = timeout_s
+
+    def flush(self) -> None:
+        self.flushed += 1
+
+
+def test_wait_complete_is_one_blocking_opc_and_restores_the_timeout() -> None:
+    transport = _TimeoutTransport({"*OPC?": "1"})
+    inst = build_instrument("speca", 1, {"model": "generic"}, transport)
+    inst.wait_complete(timeout_s=30)
+    assert transport.queries == ["*OPC?"]
+    assert transport.timeouts == [30.0, 5.0]
+
+
+def test_wait_complete_timeout_is_not_retried_and_flushes_the_late_reply() -> None:
+    transport = _TimeoutTransport(fail=True)
+    inst = build_instrument("speca", 1, {"model": "generic"}, transport)
+    with pytest.raises(EquipmentTimeoutError):
+        inst.wait_complete(timeout_s=2)
+    assert transport.queries == ["*OPC?"]
+    assert transport.flushed == 1
+    assert transport.timeouts[-1] == 5.0
+
+
+@pytest.mark.parametrize("reply", ["0", "1,unexpected", ""])
+def test_wait_complete_rejects_a_reply_that_is_not_one(reply: str) -> None:
+    inst = build_instrument("speca", 1, {"model": "generic"}, RfStubTransport({"*OPC?": reply}))
+    with pytest.raises(EquipmentResponseError):
+        inst.wait_complete(timeout_s=1)
+
+
+def test_native_field_never_parses_an_error_string_as_a_number() -> None:
+    inst = build_instrument("speca", 1, {"model": "generic"}, RfStubTransport({
+        "A?": '-113,"Undefined header"', "B?": "-20.5,-30", "C?": "nan",
+    }))
+    with pytest.raises(EquipmentResponseError):
+        inst._native_field("A?")
+    assert inst._native_field("B?", 1) == -30.0
+    with pytest.raises(EquipmentResponseError):
+        inst._native_field("C?")
+
+
+def test_checked_native_maps_a_queued_instrument_error_to_a_capability_error() -> None:
+    errors = iter(['0,"No error"', '-113,"Undefined header"', '0,"No error"'])
+
+    class _Queue(RfStubTransport):
+        def query(self, data: str) -> str:
+            return next(errors) if data == "SYST:ERR?" else super().query(data)
+
+    inst = build_instrument("speca", 1, {"model": "generic"}, _Queue({"FETC:X?": "-10"}))
+    with pytest.raises(EquipmentCapabilityError, match="Undefined header"):
+        inst._checked_native("FETC:X?")
+
+
+def test_cached_trace_csv_is_ignored_after_arm_sweep_and_for_another_trace(tmp_path, unit_runtime_context) -> None:
+    transport = RfStubTransport({
+        "FREQ:CENT?": "100", "FREQ:SPAN?": "20", "TRAC:DATA? TRACE1": "-30,-10,-30",
+        "TRAC:DATA? TRACE2": "-40,-20,-40",
+    })
+    inst = build_instrument("speca", 1, {"model": "generic"}, transport)
+    inst.save_trace_data(str(tmp_path / "t.csv"))
+    assert inst.measure_trace_power_at_frequency(100.0) == (-10.0, 100.0)
+    assert inst._cached_trace_path(1) is not None
+    assert inst._cached_trace_path(2) is None
+    inst.arm_sweep()
+    assert inst._cached_trace_path(1) is None
+    with pytest.raises(ValueError, match="no trace CSV"):
+        inst.measure_trace_power_at_frequency(100.0)

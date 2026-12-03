@@ -50,4 +50,15 @@ selected model, fitted options, and channel. A generic driver often forwards
 the requested number without checking the instrument's full physical range.
 Use that model's manual and qualify the operation; absence of a Python error
 does not establish that hardware accepted a setpoint. See
-:doc:`transports_support` and :doc:`instrument_workflows`.
+:ref:`equipment-transports` and :doc:`/guides/instrument_workflows`.
+
+Unit-bearing arguments
+----------------------
+
+PSU, electronic-load, and oscilloscope setters accept quantities such as
+``voltage="500 mV"``, ``power="1e-1 kW"``, and
+``volts_per_div="200 mV/div"`` where those arguments are available.
+Numeric inputs continue to use the argument’s documented base unit.
+Limits for built-in Equipment verifiers accept the documented
+measurement unit, such as ``tolerance="10 mV"``. Prefixes are
+case-sensitive. Signal-generator power in dBm uses its own unit.

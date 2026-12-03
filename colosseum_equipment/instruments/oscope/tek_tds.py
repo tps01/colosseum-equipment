@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any
 
 from colosseum_equipment.exceptions import EquipmentCapabilityError, EquipmentResponseError
 from colosseum_equipment.instruments._capabilities import supported_commands
-from colosseum_equipment.instruments.oscope.tek_mdo4000 import TekMdo4000Oscope
+from colosseum_equipment.instruments.oscope.tek_mdo4000 import TekScopeBase
 from colosseum_equipment.instruments.registry import instrument_model
 
 if TYPE_CHECKING:
@@ -58,7 +58,7 @@ if TYPE_CHECKING:
     "measure_fall_time_s",
     "save_waveform",
 )
-class TekTdsOscope(TekMdo4000Oscope):
+class TekTdsOscope(TekScopeBase):
     """Analog sample/average acquisition; screenshots and envelope mode excluded."""
 
     def __init__(self, transport: Transport, config: dict[str, Any]) -> None:
@@ -184,7 +184,7 @@ _TEK_WAVE_VIEW_CHANNELS = {
     "acquire",
     "save_waveform",
 )
-class TekWfmOutOscope(TekMdo4000Oscope):
+class TekWfmOutOscope(TekScopeBase):
     """077-1305-05, Waveform Transfer and appendix D (analog YT only).
 
     https://download.tek.com/manual/5_6-Series-MSO54-MSO56-MSO58-MSO58L-MSO64-Programmer-Manual_EN-US_077130505.pdf

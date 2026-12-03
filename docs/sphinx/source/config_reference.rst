@@ -27,7 +27,7 @@ number (USB) or ``telnet://host[:port]``; HTTP uses a rack origin URL.
 The ``rsa-api`` path requires an
 explicit supported USB RSA model and the installed vendor runtime; its resource
 is a serial number rather than a VISA address. See
-:doc:`guides/transports_support` for the native protocol configuration.
+:ref:`equipment-transports` for the native protocol configuration.
 With no driver, kind ``serial`` or a
 ``port`` without ``resource`` selects serial; an HTTP kind or an ``http://``
 or ``https://`` resource selects HTTP; otherwise the driver is ``visa``.
@@ -62,7 +62,7 @@ installed RS8DAT module. ``password`` supplies native HTTP/Telnet authentication
 the adapter accepts at most 20 printable ASCII characters without semicolons.
 ``timeout`` controls HTTP socket I/O, the full Telnet transaction deadline, or
 the USB reply read (seconds; default 5, maximum 3600).
-See :doc:`guides/transports_support` for shared USB ownership and recovery after
+See :ref:`rcm-ztm-connections` for shared USB ownership and recovery after
 a timeout. These transports never treat USB HID as VISA SCPI.
 
 The original ``bk-8500`` model uses raw binary serial at 9600 baud by default
@@ -72,7 +72,7 @@ JTAG keys
 ---------
 
 JTAG uses an installed vendor toolchain. The default ``driver`` is ``vivado``.
-Select ``quartus`` for Intel FPGA targets. See :doc:`guides/jtag` for
+Select ``quartus`` for Intel FPGA targets. See :ref:`jtag-setup` for
 vendor-specific settings and examples.
 
 .. code-block:: toml
@@ -109,3 +109,14 @@ repeats this row with ``channel`` and ``relay_count``.
    password = ""                   # optional; HTTP basic password; default empty
    channel = 1                     # optional; GenericRelay default channel; default 1
    relay_count = 8                 # optional; GenericRelay relay count; default 8
+
+
+Startup settings and outputs
+----------------------------
+
+Use instrument-row operating settings to request specific startup actions.
+For power supplies and signal generators that implement startup setpoints,
+the driver applies settings before enabling a configured output. A cached
+connection does not reapply startup settings after a procedure changes them.
+An explicit ``output = false`` turns a supported generator output off.
+Omitting an output setting leaves that output alone.

@@ -155,6 +155,7 @@ class VISATransport(Transport):
         baudrate: int | None = None,
         line_mode: bool = False,
         binary_mode: bool = False,
+        line_ending: str | None = None,
     ) -> None:
         self._resource = resource
         self._timeout = timeout
@@ -175,11 +176,12 @@ class VISATransport(Transport):
                 sim_path,
             )
             self._rm = manager
-            if backend == "sim" or line_mode:
+            if backend == "sim" or line_mode or line_ending:
+                ending = line_ending or "\n"
                 session = self._rm.open_resource(
                     resource,
-                    read_termination="\n",
-                    write_termination="\n",
+                    read_termination=ending,
+                    write_termination=ending,
                 )
             else:
                 session = self._rm.open_resource(resource)

@@ -95,32 +95,11 @@ different meanings::
 When the bench TOML lists more than one PSU and every supply should see the
 same command, pass ``psu_id="all"`` (for example
 ``col.equipment.psu.set_output(psu_id="all", enabled=False)``). See
-:doc:`api_conventions` for broadcast behavior and limits.
+:doc:`/guides/api_conventions` for broadcast behavior and limits.
 
 Read trip state with ``get_fault_status`` and clear it with
 ``clear_protection`` only when the bench procedure calls for it. A readback of a
 setpoint alone does not establish voltage at the DUT.
-
-DMM fixed configuration and fetch
----------------------------------
-
-``measure_voltage`` validates DC voltage mode and fetches an existing result.
-Configure and initiate explicitly (``keysight-edu34450a``)::
-
-   col.equipment.dmm.set_function(dmm_id=1, function="VOLT:DC", channel=1)
-   col.equipment.dmm.set_auto_range(dmm_id=1, enabled=False, channel=1)
-   col.equipment.dmm.set_range(dmm_id=1, value=10.0, channel=1)
-   col.equipment.dmm.set_nplc(dmm_id=1, nplc=1.0, channel=1)
-   col.equipment.dmm.set_trigger_source(dmm_id=1, source="IMM", channel=1)
-   col.equipment.dmm.initiate(dmm_id=1, channel=1)
-   col.equipment.dmm.fetch(dmm_id=1, channel=1, key="fixed_dc")
-
-``fetch`` has its own measurement command identity; ``verify_voltage`` looks up
-``measure_voltage`` evidence, not arbitrary fetch rows. Install shared and use
-``col.shared.verify.verify_field(key="fixed_dc", expected_val=3.3, tolerance=0.1)``
-for a generic fetch comparison. AC volts/current and four-wire resistance use
-their matching ``measure_*`` methods; do not reuse DC voltage acceptance limits
-or invent a second channel on a single-input meter.
 
 Electronic load: a CC step with cleanup
 ---------------------------------------
@@ -170,61 +149,6 @@ impedance so the displayed Vpp has a clear meaning::
 Do not substitute a statistical result for a single reading without configuring
 the counter's statistics count/function. Input channel count, coupling and
 impedance restrictions are model-specific.
-
-RF power sensor: zero and calibrate before measuring
-----------------------------------------------------
-
-With ``model="keysight-u2000"`` and the correct sensor resource, remove RF for
-zeroing, then reconnect/apply the intended -10 dBm stimulus. In the recipe below
-the stimulus is applied externally after zeroing::
-
-   col.equipment.pwrmeter.zero_sensor(pwrmeter_id=1, channel=1)
-   col.equipment.pwrmeter.set_frequency(pwrmeter_id=1, channel=1, frequency_hz=1e9)
-   col.equipment.pwrmeter.set_averaging_count(pwrmeter_id=1, channel=1, count=16)
-   # Apply the known RF stimulus here before the measurement.
-   col.equipment.pwrmeter.acquire(pwrmeter_id=1, channel=1)
-   col.equipment.pwrmeter.measure_power_dbm(pwrmeter_id=1, channel=1, key="rf_power")
-   col.equipment.pwrmeter.verify_power_dbm(key="rf_power", expected_val=-10.0, tolerance=0.5)
-
-``measure_power_w`` reports watts; ``measure_power_dbm`` reports dBm. Select the
-matching verifier/units, sensor range, calibration frequency and averaging.
-The U2000 is single-channel; extra channel IDs are not additional sensors.
-Equipment 0.5.0 adds ``pwrmeter.acquire`` for a new measurement before fetch-style
-statistics. Configure the sensor's measurement/gate/trigger mode first; generic
-SCPI commands require qualification on the actual model. U2000 sensors provide
-average power and explicitly refuse envelope-peak queries; see the
-`Keysight average/peak comparison <https://www.keysight.com/us/en/assets/7018-03996/application-notes/5991-2642.pdf>`_.
-A peak-capable sensor uses ``measure_power_peak_dbm`` after its fresh acquisition;
-setting averaging count to one does not turn an average sensor into a peak sensor.
-
-Scope: measure and export a completed capture
----------------------------------------------
-
-For ``model="tektronix-mdo4000"`` on a wired channel-1 signal::
-
-   col.equipment.oscope.set_channel_display(oscope_id=1, channel=1, enabled=True)
-   col.equipment.oscope.set_channel_scale_v(oscope_id=1, channel=1, volts_per_div=0.5)
-   col.equipment.oscope.set_timebase_scale(oscope_id=1, seconds_per_div=1e-6)
-   col.equipment.oscope.set_trigger_source(oscope_id=1, source="CH1")
-   col.equipment.oscope.set_trigger_level_v(oscope_id=1, level_v=0.5)
-   col.equipment.oscope.set_trigger_slope(oscope_id=1, slope="rising")
-   col.equipment.oscope.acquire(oscope_id=1, timeout_s=10.0)
-   col.equipment.oscope.measure_vpp(oscope_id=1, channel=1, key="pulse_vpp")
-   col.equipment.oscope.verify_vpp(key="pulse_vpp", expected_val=1.0, tolerance=0.1)
-   col.equipment.oscope.save_waveform(oscope_id=1, channel=1, path="scope/pulse.csv", key="pulse_trace")
-   col.equipment.oscope.save_screenshot(oscope_id=1, path="scope/pulse.png", key="pulse_screen")
-
-``acquire`` arms and waits with a timeout. Fetch-style measurements/exports use
-the completed capture; make a new acquisition deliberately when another record
-is wanted. Timeout is an acquisition failure, not a zero waveform. Probe ratio,
-coupling, termination and record length also belong in a real bench procedure.
-For an event created by the procedure, Equipment 0.5.0 provides nonblocking
-``arm_single``. Configure a normal trigger first, then arm, create the event and
-call ``wait_complete`` before fetching. Do not call blocking ``acquire`` and
-then attempt to create the event it is waiting for. Tek MDO4000 completion waits
-for acquisition to stop; OPC alone does not accept a still-running acquisition.
-
-Use :doc:`masks` for time-domain mask setup and CSV acceptance.
 
 SpecA, VSG and RTSA: numerical acceptance and export
 ----------------------------------------------------
@@ -356,8 +280,8 @@ accepts a routing string appropriate to the configured driver. Relay operations
 similarly need known wiring: use ``set_relay`` / ``measure_relay`` for one
 channel, ``set_all`` / ``measure_all`` for a bank, or ``pulse_relay`` for a timed
 pulse. Declare bank size; a generic bank and ControlByWeb HTTP relay need not
-offer the same operations. See :doc:`io_digital` for DIO pin setup, pulls and
-backend restrictions, and :doc:`serial_ports` for line/block serial I/O.
+offer the same operations. See :doc:`/api/io` for DIO pin setup, pulls and
+backend restrictions, and :ref:`serial-ports` for line/block serial I/O.
 
 For a known two-switch Mini-Circuits unit whose ``SWPORT?`` reports both A and
 B states, this recipe selects A=1/B=0 and compares normalized readback (install
@@ -376,96 +300,4 @@ For a relay with a supported channel 1, energize, read back and restore it::
    finally:
        col.equipment.relay.set_relay(relay_id=1, channel=1, enabled=False)
 
-IEEE 488.2 common commands
---------------------------
-
-For a SCPI-compliant instrument, pass exactly one configured target ID to
-the common-command helpers. The same helpers accept ``serial_id`` for SCPI
-over serial. A VISA resource or a successful identity query alone does
-not establish support for the full set.
-
-.. code-block:: python
-
-   identity = col.equipment.scpi.identify(psu_id=1)
-   col.equipment.scpi.wait_opc(psu_id=1)
-   status = col.equipment.scpi.status_byte(psu_id=1)
-
-``wait_opc()`` sends ``*OPC?`` and blocks the caller until the instrument
-responds. ``opc()`` sends ``*OPC`` to request an event in the standard
-event status register when pending operations finish. ``wait_to_continue()``
-sends ``*WAI`` to delay subsequent command processing on the instrument.
-Both write helpers return when the write finishes. Blocking queries use the
-configured transport timeout, including ``self_test()``, which returns
-zero on success or the instrument's nonzero result code.
-
-Use ``get_ese()`` and ``set_ese(mask=...)`` for the standard event enable
-register and ``get_sre()`` and ``set_sre(mask=...)`` for the service request
-enable register. Masks are integers from 0 through 255.
-
-``esr()`` reads and clears the event register. ``drain_error_queue()`` removes
-entries. Read these before ``clear_status()`` when the error history matters.
-``reset()`` sends ``*RST``, which can change operating settings and outputs.
-
-GNSS freshness and acquisition
-------------------------------
-
-Use a receiver-specific ``equipment.gnss`` row. Serial receivers typically need
-only ``port`` and a family ``model`` such as ``ublox`` (baudrate defaults to
-9600; ``driver=serial`` is inferred from ``port``). Ethernet Septentrio uses a
-VISA SOCKET ``resource``. Provide an antenna/signal and enabled position
-messages. A fix-dependent scalar flow is::
-
-   col.equipment.gnss.mark_acquisition_start(gnss_id=1)
-   col.equipment.gnss.wait_for_fix(gnss_id=1, timeout_s=60.0)
-   col.equipment.gnss.measure_hdop(gnss_id=1, max_age_s=5.0, key="hdop")
-   col.equipment.gnss.verify_hdop(key="hdop", limit=2.0)
-   col.equipment.gnss.measure_satellites(gnss_id=1, max_age_s=5.0, key="satellites")
-
-``cold_start`` deliberately changes receiver navigation state; use it instead
-of merely marking T0 only when testing a cold acquisition. Missing/stale data
-is an error, not a usable zero or an old fix. Background logging, continuity
-summaries and plot exports are described in the driver notes. Listener threads
-record epochs with ``enqueue_measurement``; finalize drains that queue before
-the database closes, so the rows are durable in ``execution.sqlite``. This
-requires ``colosseum-core>=0.17.1`` (the write queue is not in tagged 0.17.0).
-Epoch identity is ``(equipment, track_epoch, logging key, row_index)``.
-``@measurement`` values that are ``bytes`` are returned unchanged and stored as
-``{"encoding": "hex", "data": "...", "nbytes": N}``.
-
-``save_config`` exports supported u-blox CFG data or driver-managed NovAtel/
-Septentrio log/stream settings. It is not a complete receiver backup. Stop
-logging before load/save and preserve arbitrary configuration scripts yourself.
-
-Autoconfig
-----------
-
-``col.equipment.autoconfig()`` scans VISA ``?*INSTR`` resources and local COM
-ports, logging each assignment as it happens. Serial ports try bare ``IDN?``
-then, for Genesys, ``ADR 6`` + ``IDN?`` (default bus address) before ``*IDN?``;
-VISA ASRL sessions use CR termination.
-Hard ASRL open errors (for example parity) abort further baud tries on that
-port. Pass ``qm=True`` / ``gnss=True`` to enable Fluke handheld ``QM`` or GNSS
-vendor probes after IDN fails (both off by default). Unreachable TCPIP hosts
-may still need ``blacklist=``. FTDI / digital IO adapters are
-not discovered. When a config is already loaded, discovery replaces the
-``equipment`` table only; other tables (messaging, ``io``, metadata) stay.
-To review a reusable
-file, pass ``export_path="config.toml"`` and inspect model, resource/port, and
-assigned IDs before writing acceptance tests. Do not run discovery in offline
-documentation checks. An explicit config gives stable IDs across benches and
-avoids accidentally selecting a different device.
-
-Arming before an external event
--------------------------------
-
-Use ``oscope.arm_single(oscope_id=1)`` before producing a load step or other
-external event. It returns without waiting for that event. Generate the event,
-then call ``oscope.wait_complete(oscope_id=1, timeout_s=10.0)`` before fetching.
-``acquire`` combines arm and wait for an already-running or repetitive stimulus.
-Generic SCPI arming requires model qualification; Tek MDO4000 has a specific
-implementation. See :doc:`/api/oscope`.
-
-Power sensors expose ``pwrmeter.acquire`` before fetch-style peak/average
-statistics. Qualify the sensor mode, trigger/gate, and transport timeout first.
-U2000 average-only sensors refuse envelope-peak reads; a generic query is not
-evidence of physical capability. See :doc:`/api/pwrmeter`.
+See :doc:`/api/dmm` for fixed-configuration reads, :doc:`/api/pwrmeter` for sensor calibration and fetch, :doc:`/api/oscope` for capture and external triggering, :doc:`/api/gnss` for GNSS freshness, and :doc:`/api/autoconfig` for discovery.

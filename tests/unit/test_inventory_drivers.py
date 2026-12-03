@@ -292,7 +292,7 @@ def test_tds_waveform_decodes_signed_bytes_and_trigger_offset():
 
 def test_infiniium_clears_stale_ader_then_latches_new_completion():
     scope, io = instrument(
-        "oscope", "keysight-dsa71254", {"ADER?": ["1", "0", "1"], "CHAN1:UNIT?": "VOLT", "MEAS:VPP? CHAN1": "2"}
+        "oscope", "keysight-dsaz204a", {"ADER?": ["1", "0", "1"], "CHAN1:UNIT?": "VOLT", "MEAS:VPP? CHAN1": "2"}
     )
     scope.arm_single()
     assert io.events == ["STOP", "ADER?", "SING"]
@@ -479,6 +479,7 @@ def test_rohde_waveform_keeps_native_scaled_voltage_and_rejects_current_probe():
         {
             "ACQ:STAT?": "COMP",
             "PROB1:SET:ATT:UNIT?": "V",
+            "CHAN1:DATA:POIN?": "DEF",
             "CHAN1:DATA:HEAD?": "-1,1,3,1",
             "CHAN1:DATA:XINC?": "0.5",
             "CHAN1:DATA:XOR?": "-1",
@@ -488,6 +489,8 @@ def test_rohde_waveform_keeps_native_scaled_voltage_and_rejects_current_probe():
     values, meta = scope._read_waveform_points(1)
     assert values == [1, 2, 3]
     assert meta["xorigin_s"] == -1
+    assert "CHAN1:DATA:POIN MAX" in io.events
+    assert io.events[-2:] == ["CHAN1:DATA:POIN DEF", "FORM REAL"]  # transfer settings are put back
     scope.set_record_length(10000)
     assert io.events[-1] == "ACQ:POIN 10000"
     io.responses["PROB1:SET:ATT:UNIT?"] = "A"
@@ -542,7 +545,10 @@ def test_chroma_voltage_and_power_require_static_subsystem():
             "anritsu-mg3692c",
             ["FREQ:MODE FIX", "FREQ 1000000000.000000HZ", "POW:MODE FIX", "POW -10.000000DBM", "OUTP OFF"],
         ),
-        ("keysight-8648c", ["FREQ:CW 1000000000.000000", "POW -10.000000DBM", "OUTP OFF"]),
+        (
+            "keysight-8648c",
+            ["FREQ:CW 1000000000.000000 HZ", "POW:AMPL -10.000000 DBM", "OUTP:STAT OFF"],
+        ),
     ],
 )
 def test_native_rf_dialects_do_not_enable_output_or_inherit_vector_commands(model, commands):
@@ -714,6 +720,7 @@ def test_hp_legacy_trace_allows_native_view_mode_side_effect():
         "speca",
         "keysight-8563ec",
         {
+            "AUNITS?;": "DBM",
             "TRA?;": ",".join(["-40"] * 601),
             "FA?;": "100",
             "FB?;": "700",
@@ -722,11 +729,11 @@ def test_hp_legacy_trace_allows_native_view_mode_side_effect():
     axis, values = analyzer._fetch_trace(1)
     assert axis == list(range(100, 701))
     assert values == [-40] * 601
-    assert io.events == ["TDF P;", "TRA?;", "FA?;", "FB?;"]
+    assert io.events == ["AUNITS?;", "TDF P;", "TRA?;", "FA?;", "FB?;"]
     # A second transfer fetches the held trace without clearing or sweeping.
     io.events.clear()
     assert analyzer._fetch_trace(1, include_frequency=False) == (list(range(601)), values)
-    assert io.events == ["TDF P;", "TRA?;", "FA?;", "FB?;"]
+    assert io.events == ["AUNITS?;", "TDF P;", "TRA?;", "FA?;", "FB?;"]
     analyzer.set_marker_frequency(1, 123)
     assert io.events[-1] == "MKN 123.000000HZ;"
     with pytest.raises(EquipmentCapabilityError):
@@ -938,6 +945,10 @@ def rte(responses=None, model="rohde-rte1204"):
             "PROB2:SET:ATT:UNIT?": "V",
             "CHAN2:WAV1:DATA:HEAD?": "-0.5,0.5,3,1",
             "CHAN2:WAV1:DATA?": "-1,0,2",
+            "EXP:WAV:MULT?": "ON",
+            "EXP:WAV:INCX?": "ON",
+            "EXP:WAV:RAW?": "ON",
+            "EXP:WAV:SCOP?": "CURS",
             **(responses or {}),
         },
     )
@@ -960,6 +971,11 @@ def test_rte_rtp_clear_stale_opc_then_wait_for_new_acquisition_and_native_wavefo
         "CHAN2:WAV1:HIST:STAT?",
         "PROB2:SET:ATT:MODE?",
         "PROB2:SET:ATT:UNIT?",
+        "EXP:WAV:MULT?",
+        "EXP:WAV:INCX?",
+        "EXP:WAV:RAW?",
+        "EXP:WAV:SCOP?",
+        "FORM?",
         "EXP:WAV:MULT OFF",
         "EXP:WAV:INCX OFF",
         "EXP:WAV:RAW OFF",
@@ -967,6 +983,11 @@ def test_rte_rtp_clear_stale_opc_then_wait_for_new_acquisition_and_native_wavefo
         "FORM ASC",
         "CHAN2:WAV1:DATA:HEAD?",
         "CHAN2:WAV1:DATA?",
+        "FORM REAL",
+        "EXP:WAV:SCOP CURS",
+        "EXP:WAV:RAW ON",
+        "EXP:WAV:INCX ON",
+        "EXP:WAV:MULT ON",
     ]
     scope.stop()
     with pytest.raises(EquipmentCapabilityError):
@@ -1527,11 +1548,11 @@ def test_wrong_vna_trace_parameter_fails_without_redefining_or_sweeping():
 ])
 def test_hp_native_transfer_still_rejects_invalid_data(samples, start, stop):
     analyzer, io = instrument('speca', 'keysight-8563ec', {
-        'TRA?;': ','.join(samples), 'FA?;': start, 'FB?;': stop,
+        'AUNITS?;': 'DBM', 'TRA?;': ','.join(samples), 'FA?;': start, 'FB?;': stop,
     })
     with pytest.raises(EquipmentResponseError):
         analyzer._fetch_trace(1)
-    assert io.events == ['TDF P;', 'TRA?;', 'FA?;', 'FB?;']
+    assert io.events == ['AUNITS?;', 'TDF P;', 'TRA?;', 'FA?;', 'FB?;']
     io.events.clear()
     with pytest.raises(EquipmentCapabilityError):
         analyzer._fetch_trace(2)

@@ -133,7 +133,7 @@ def _confirmed_generic_commands(*names: str) -> Callable[[_ModelT], _ModelT]:
 def best_effort_commands(cls: _ModelT) -> _ModelT:
     """Warn once when a named model inherits a generic command, then run it."""
     for name, member in list(vars(cls).items()):
-        if name.startswith("_") or not isinstance(member, FunctionType):
+        if name.startswith("_") or name == "close" or not isinstance(member, FunctionType):
             continue
         setattr(cls, name, _best_effort(member, cls))
     return cls

@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+import numpy as np
 from colosseum.logging import get_logger
 
 from colosseum_equipment.exceptions import EquipmentResponseError
@@ -193,12 +194,13 @@ def _upload_via_ftp(
     local_path: Path,
     remote_name: str,
     payload: bytes,
+    ftp_dir: str = _FTP_WAVEFORM_DIR,
 ) -> None:
     host = _resolve_ftp_host(config)
     user = str(config.get("ftp_user", "anonymous"))
     password = str(config.get("ftp_password", ""))
     remote_basename = _remote_basename(remote_name, local_path)
-    remote_path = f"{_FTP_WAVEFORM_DIR}/{remote_basename}"
+    remote_path = f"{ftp_dir}/{remote_basename}"
 
     progress = _UploadProgress(len(payload), f"FTP {remote_basename}")
     _logger.info(
@@ -251,9 +253,13 @@ def upload_waveform_file(
     *,
     first_last_blanking: bool = False,
     method: str = "auto",
+    byte_order: str = "little",
+    ftp_dir: str = _FTP_WAVEFORM_DIR,
 ) -> None:
     path = Path(local_path)
     payload = load_iq_interleaved_i16(path)
+    if byte_order == "big":
+        payload = np.frombuffer(payload, dtype="<i2").astype(">i2").tobytes()
     selected = _select_method(method, config, transport)
 
     if selected == "tcpip":
@@ -263,7 +269,7 @@ def upload_waveform_file(
             )
         _upload_via_scpi(scpi, transport, remote_name, payload)
     else:
-        _upload_via_ftp(config, path, remote_name, payload)
+        _upload_via_ftp(config, path, remote_name, payload, ftp_dir)
 
     if first_last_blanking:
         _apply_first_last_blanking(scpi, remote_name, _iq_sample_count(payload))

@@ -18,10 +18,18 @@ if TYPE_CHECKING:
 @instrument_model(
     "psu",
     "generic",
-    extra_optional=("voltage", "ovp", "ocp", "channels", "channel_count", "baudrate", "device_address"),
+    extra_optional=(
+        "voltage", "ovp", "ocp", "channels", "channel_count", "baudrate", "line_ending", "device_address",
+    ),
 )
 @best_effort_commands
 class GenericPSU(ScpiInstrumentMixin):
+    """Best-effort SCPI supply.
+
+    Startup keys: ``voltage`` sets the voltage, ``ocp`` sets the *current limit*
+    (not a trip threshold), and ``ovp`` sets the OVP level.
+    """
+
     def __init__(self, transport: Transport, config: dict[str, Any]) -> None:
         self._scpi = SCPIHelper(transport)
         self._config = config
