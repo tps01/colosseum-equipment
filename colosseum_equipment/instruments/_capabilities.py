@@ -39,6 +39,15 @@ def supported_commands(*names: str) -> Callable[[_ModelT], _ModelT]:
     return decorate
 
 
+def public_commands(cls: type, *excluded: str) -> tuple[str, ...]:
+    """Public operations of ``cls`` except ``excluded``, for ``supported_commands``."""
+    return tuple(
+        name
+        for name in dir(cls)
+        if not name.startswith("_") and name not in excluded and callable(getattr(cls, name))
+    )
+
+
 def unsupported(model: str, operation: str, *, detail: str = "") -> NoReturn:
     message = f"{operation} is not supported by model `{model}`"
     if detail:

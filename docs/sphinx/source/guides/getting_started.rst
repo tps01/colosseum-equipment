@@ -67,5 +67,5 @@ and artifacts.
 Expected: exit 0 and a required PASS verification for ``rail``. The simulator's
 DMM value is a fixture; it does not respond electrically to the PSU setpoint.
 For real wiring, matching live configuration, and cleanup, see
-:doc:`instrument_workflows`. For VISA setup and model selection, see
-:doc:`transports_support`.
+:doc:`/guides/instrument_workflows`. For VISA setup and model selection, see
+:ref:`equipment-transports`.

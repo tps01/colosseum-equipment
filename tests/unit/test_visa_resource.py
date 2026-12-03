@@ -81,3 +81,15 @@ def test_asrl_byte_helpers() -> None:
     assert transport.in_waiting() == 0
     transport.flush()
     inst.flush.assert_called_once()
+
+
+def test_line_ending_sets_both_terminations_without_line_mode() -> None:
+    rm = MagicMock()
+    rm.open_resource.return_value = MagicMock()
+    with patch("pyvisa.ResourceManager", return_value=rm):
+        VISATransport("TCPIP0::192.0.2.1::2268::SOCKET", line_ending="\r\n")
+    rm.open_resource.assert_called_once_with(
+        "TCPIP0::192.0.2.1::2268::SOCKET",
+        read_termination="\r\n",
+        write_termination="\r\n",
+    )

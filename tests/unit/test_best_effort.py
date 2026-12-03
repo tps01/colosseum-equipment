@@ -64,26 +64,31 @@ def test_generic_vsg_multicarrier_stays_unsupported() -> None:
         instrument.set_multicarrier(2, 1e6)
 
 
-def test_esg_confirmed_sweep_stays_quiet_and_fallback_still_warns(caplog) -> None:
+def test_esg_sweep_and_cw_use_manual_sequence_quietly(caplog) -> None:
     reset_best_effort_warnings()
     transport = RfStubTransport({"*IDN?": "Agilent,E4438C,0,1"})
     instrument = KeysightESGVSG(transport, {"model": "keysight-esg"})
     with caplog.at_level(logging.WARNING, logger="colosseum.equipment"):
         instrument.freq_sweep(1e6, 2e6, 3, 0.1)
+        instrument.set_frequency(1e9)
     assert transport.written == [
+        "INIT:CONT OFF",
         "LIST:TYPE STEP",
+        "LIST:MODE AUTO",
         "FREQ:STAR 1000000.000000",
         "FREQ:STOP 2000000.000000",
+        "LIST:DIR UP",
         "SWE:POIN 3",
         "SWE:DWEL 0.100000000",
+        "POW:MODE FIX",
+        "FREQ:MODE LIST",
+        "LIST:TRIG:SOUR IMM",
+        "TRIG:SOUR IMM",
         "INIT:CONT ON",
+        "FREQ:MODE CW",
+        "FREQ:CW 1000000000.000000",
     ]
     assert "using generic SCPI" not in caplog.text
-    with caplog.at_level(logging.WARNING, logger="colosseum.equipment"):
-        instrument.set_frequency(1e9)
-        instrument.set_frequency(2e9)
-    assert caplog.text.count("using generic SCPI") == 1
-
 
 @pytest.mark.parametrize("model", [
     "keysight-n9000a", "keysight-n9010a", "keysight-n9010b",
@@ -143,7 +148,7 @@ def test_documented_supply_host_wait_does_not_warn_or_enable_output(model, respo
 
 
 @pytest.mark.parametrize("model", ["keysight-n5171b", "keysight-n5172b"])
-def test_unverified_exg_catalog_commands_still_warn_once(model, caplog):
+def test_exg_catalog_output_reuses_confirmed_generic_quietly(model, caplog):
     reset_best_effort_warnings()
     transport = RfStubTransport()
     source = build_instrument("vsg", 1, {"model": model}, transport)
@@ -151,4 +156,4 @@ def test_unverified_exg_catalog_commands_still_warn_once(model, caplog):
         source.set_output(False)
         source.set_output(False)
     assert transport.written == ["OUTP OFF", "OUTP OFF"]
-    assert caplog.text.count("using generic SCPI") == 1
+    assert "using generic SCPI" not in caplog.text

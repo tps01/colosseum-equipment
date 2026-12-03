@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any
 from colosseum_equipment.exceptions import EquipmentCapabilityError, EquipmentResponseError
 from colosseum_equipment.instruments._capabilities import supported_commands
 from colosseum_equipment.instruments.psu.generic import GenericPSU
-from colosseum_equipment.instruments.registry import instrument_model
+from colosseum_equipment.instruments.registry import _confirmed_generic_commands, instrument_model
 
 if TYPE_CHECKING:
     from colosseum_equipment.transports.base import Transport
@@ -40,6 +40,9 @@ def _binary(raw: str, label: str, *, textual: bool) -> bool:
     raise EquipmentResponseError(f"invalid {label}: {raw!r}")
 
 
+@_confirmed_generic_commands(
+    *_SOURCE, "toggle_ovp", "set_ocp_a", "get_ocp_a", "toggle_ocp", "clear_protection",
+)
 class _MultiRangePSU(GenericPSU):
     """Shared VOLT/CURR/OUTP/MEAS commands. Subclasses own protection differences."""
 
@@ -68,6 +71,8 @@ class Bk9115PSU(_MultiRangePSU):
     Manual: https://bkpmedia.s3.us-west-1.amazonaws.com/downloads/programming_manuals/en-us/9115_Series_programming_manual.pdf
     ``OUTP?`` and ``VOLT:PROT:STAT?`` return ``0`` or ``1``. Clear OVP with
     ``PROT:CLE``. The manual has no current-protection level or enable command.
+    Serial uses CRLF line ends. A unit left in local mode needs ``SYST:REM``,
+    which this driver does not send. RS-485 is for master/slave use.
     """
 
     _output_message = "9115 has one output"
@@ -96,7 +101,9 @@ class Keithley2260bPSU(_MultiRangePSU):
     Manual: https://download.tek.com/manual/077104703%5FOct2024%5F2260B%5FProgramming.pdf
     ``OUTP?`` and ``CURR:PROT:STAT?`` accept ``0``/``1``/``ON``/``OFF``. OVP is a
     level only. ``OUTP:MODE`` selects slew priority, not CV/CC regulation.
-    One output; connection does not enable it.
+    One output; connection does not enable it. USB is CDC serial. The raw LAN
+    socket is TCP port 2268 (firmware 1.12 or later); a ``::SOCKET`` resource
+    uses LF line ends.
     """
 
     _output_message = "2260B has one output"

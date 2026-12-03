@@ -6,14 +6,21 @@ Catalog: https://www.tek.com/en/oscilloscope/mso4000-dpo4000-manual/mdo4000c-mdo
 Validated workflow (documented):
   preset → set_channel_* → set_timebase_* → set_trigger_edge_* → set_acquire_*
   → single_acquire / acquire → measure_* / save_waveform / save_screenshot
+
+``TekScopeBase`` holds the shared verbs. ``TekMdo4000Oscope`` is the audited MDO3000, MDO4000 and
+MSO/DPO4000B profile: it uses ``TRIGger:STATE?`` for triggers, requires ``ACQuire:NUMACq?`` to
+confirm a completed single sequence, sets the horizontal delay in seconds, and reads waveforms
+with exact byte counts and volt units. The TDS and 5/6 Series drivers extend the base unchanged.
 """
 
 from __future__ import annotations
 
+import math
+import re
 import struct
 import time
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from colosseum_equipment._paths import resolve_artifact_path
 from colosseum_equipment.evidence import record_artifact
@@ -23,8 +30,12 @@ from colosseum_equipment.exceptions import (
     EquipmentTimeoutError,
 )
 from colosseum_equipment.instruments.oscope.generic import GenericOscope
-from colosseum_equipment.instruments.registry import _confirmed_generic_commands, instrument_model
+from colosseum_equipment.instruments.oscope._family import family_model
+from colosseum_equipment.instruments.registry import _confirmed_generic_commands
 from colosseum_equipment.protocols.scpi import wait_opc
+
+if TYPE_CHECKING:
+    from colosseum_equipment.transports.base import Transport
 
 _TEK_ACQUIRE = {
     "sample": "SAMple",
@@ -34,29 +45,10 @@ _TEK_ACQUIRE = {
 }
 
 
-@instrument_model(
-    "oscope",
-    "tektronix-mdo4000",
-    "tektronix-mdo3012",
-    "tektronix-mdo3014",
-    "tektronix-mdo3022",
-    "tektronix-mdo3024",
-    "tektronix-mdo3032",
-    "tektronix-mdo3034",
-    "tektronix-mdo3052",
-    "tektronix-mdo3054",
-    "tektronix-mdo3102",
-    "tektronix-mdo3104",
-    "tektronix-mso4104b",
-    "tektronix-mso4054b",
-    "tektronix-dpo4034b",
-    "tektronix-dpo4104b",
-    "tektronix-mdo4104c",
-)
-@_confirmed_generic_commands(
-    "save_waveform",
-)
-class TekMdo4000Oscope(GenericOscope):
+@_confirmed_generic_commands("save_waveform")
+class TekScopeBase(GenericOscope):
+    """Tek verbs shared by the MDO/MSO/DPO4000, TDS and 5/6 Series drivers."""
+
     _model = "tektronix-mdo4000"
 
     def set_channel_display(self, channel: int, enabled: bool) -> None:
@@ -309,3 +301,152 @@ class TekMdo4000Oscope(GenericOscope):
             value={"capture_id": self._capture_id, "bytes": byte_len},
         )
         return artifact_path
+
+
+_MDO3_CHANNELS = re.compile(r"tektronix-mdo3\d\d([24])")
+
+
+@family_model(
+    "tektronix-mdo4000",
+    "tektronix-mdo3012",
+    "tektronix-mdo3014",
+    "tektronix-mdo3022",
+    "tektronix-mdo3024",
+    "tektronix-mdo3032",
+    "tektronix-mdo3034",
+    "tektronix-mdo3052",
+    "tektronix-mdo3054",
+    "tektronix-mdo3102",
+    "tektronix-mdo3104",
+    "tektronix-mso4104b",
+    "tektronix-mso4054b",
+    "tektronix-dpo4034b",
+    "tektronix-dpo4104b",
+    "tektronix-mdo4104c",
+    ")",
+    "@_confirmed_generic_commands(",
+    "save_waveform",
+    refused=(),
+)
+class TekMdo4000Oscope(TekScopeBase):
+    """MDO3000 / MDO4000 / MSO4000B / DPO4000B, programmer manual 077-0510-03.
+
+    MDO3xx2 models have two analog channels and MDO3xx4 models four; other slugs keep ``channels``.
+    """
+
+    _evidence_gate = True
+    _auto_trigger = False
+
+    def __init__(self, transport: Transport, config: dict[str, Any]) -> None:
+        match = _MDO3_CHANNELS.fullmatch(str(config.get("model", "")).lower())
+        if match is not None:
+            fixed = int(match.group(1))
+            requested = config.get("channels") or config.get("channel_count")
+            if requested is not None and int(requested) != fixed:
+                raise EquipmentCapabilityError(f"{config.get('model')} has {fixed} analog channels")
+            config = {**config, "channels": fixed}
+        super().__init__(transport, config)
+
+    def set_trigger_mode(self, mode: str) -> None:
+        super().set_trigger_mode(mode)
+        self._auto_trigger = mode.strip().lower() == "auto"
+
+    def set_timebase_position_s(self, position_s: float) -> None:
+        """``HORizontal:POSition`` is a percentage; the delay is set in seconds."""
+        if not math.isfinite(position_s):
+            raise ValueError("timebase delay must be finite")
+        self._scpi.write("HORizontal:DELay:MODe ON")
+        self._scpi.write(f"HORizontal:DELay:TIMe {position_s:g}")
+
+    def run(self) -> None:
+        self._start_capture("ACQuire:STOPAfter RUNSTop", "ACQuire:STATE RUN", single=False)
+
+    def stop(self) -> None:
+        self._invalidate_capture()
+        self._scpi.write("ACQuire:STATE STOP")
+
+    def abort(self) -> None:
+        self.stop()
+
+    def arm_single(self) -> None:
+        self._start_capture("ACQuire:STOPAfter SEQuence", "ACQuire:STATE RUN", single=True)
+
+    def single_acquire(self) -> None:
+        self.acquire(timeout_s=float(self._config.get("timeout", 10.0)))
+
+    def wait_for_trigger(self, *, timeout_s: float) -> None:
+        """``TRIGger:STATE?`` reads TRIGGER or SAVE once triggered; AUTO counts only in auto mode."""
+        accepted = {"TRIGGER", "SAVE"} | ({"AUTO"} if self._auto_trigger else set())
+        deadline = time.monotonic() + timeout_s
+        while time.monotonic() < deadline:
+            if self._scpi._setting_value("TRIGger:STATE?").strip().upper() in accepted:
+                return
+            time.sleep(0.05)
+        raise EquipmentTimeoutError(f"oscope model `{self._model}` did not trigger within {timeout_s}s")
+
+    def wait_complete(self, *, timeout_s: float) -> None:
+        """A stopped acquisition completes the sequence only once ``ACQuire:NUMACq?`` counts one."""
+        deadline = time.monotonic() + timeout_s
+        while time.monotonic() < deadline:
+            if not self._single_pending:
+                raise EquipmentCapabilityError("arm a single acquisition before waiting")
+            state = self.get_acquire_state().upper()
+            if (state == "0" or "STOP" in state) and self._acquisitions() >= 1:
+                self._completed = True
+                return
+            time.sleep(0.05)
+        raise EquipmentTimeoutError(f"oscope model `{self._model}` acquisition did not complete within {timeout_s}s")
+
+    def _acquisitions(self) -> int:
+        return int(self._number(self._scpi._setting_value("ACQuire:NUMACq?"), "ACQuire:NUMACq?"))
+
+    def _immeas(self, meas_type: str, channel: int) -> float:
+        ch = self._require_channel(channel)
+        self._require_completed()
+        with self._scpi.temporary_settings(
+            ("MEASUrement:IMMed:SOUrce1", f"CH{ch}"), ("MEASUrement:IMMed:TYPe", meas_type),
+        ):
+            reply = self._scpi._setting_value("MEASUrement:IMMed:VALue?")
+        return self._number(reply, f"{meas_type} measurement on channel {ch}")
+
+    def _require_point_format(self) -> None:
+        """Hook for families whose waveform replies can be envelopes."""
+
+    def _read_waveform_points(self, channel: int) -> tuple[list[float], dict[str, Any]]:
+        ch = self._require_channel(channel)
+        record = int(self._number(self._scpi._setting_value("HORizontal:RECOrdlength?"), "HORizontal:RECOrdlength?"))
+        if record < 1:
+            raise EquipmentResponseError("HORizontal:RECOrdlength? reported no points")
+        with self._scpi.temporary_settings(
+            ("DATa:SOUrce", f"CH{ch}"), ("DATa:ENCdg", "RIBinary"), ("DATa:WIDth", "1"),
+            ("DATa:STARt", "1"), ("DATa:STOP", str(record)),
+        ):
+            self._require_point_format()
+            unit = self._scpi._setting_value("WFMOutpre:YUNit?").strip().strip('"').upper()
+            if unit != "V":
+                raise EquipmentCapabilityError(f"waveform vertical unit is {unit!r}; only volts are exported")
+            scale = [
+                self._scpi.query_float(f"WFMOutpre:{name}?")
+                for name in ("XINcr", "XZEro", "YMUlt", "YOFf", "YZEro")
+            ]
+            count = int(self._number(self._scpi._setting_value("WFMOutpre:NR_Pt?"), "WFMOutpre:NR_Pt?"))
+            raw = self._scpi.read_binary_block("CURVe?")
+        xincr, xzero, ymult, yoff, yzero = scale
+        if count < 1 or len(raw) != count:
+            raise EquipmentResponseError(f"CURVe? returned {len(raw)} bytes; WFMOutpre:NR_Pt? reported {count}")
+        if not all(math.isfinite(v) for v in scale) or xincr <= 0:
+            raise EquipmentResponseError("invalid waveform scaling or time axis")
+        volts = [(s - yoff) * ymult + yzero for s in struct.unpack(f">{count}b", raw)]
+        return volts, {
+            "channel": ch,
+            "points": count,
+            "points_expected": count,
+            "xinc_s": xincr,
+            "xorigin_s": xzero,
+            "ymult_v": ymult,
+            "yoff": yoff,
+            "yzero_v": yzero,
+            "vertical_units": "V",
+            "encoding": "RIBinary",
+            "capture_id": self._capture_id,
+        }

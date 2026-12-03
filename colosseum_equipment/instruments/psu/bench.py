@@ -16,6 +16,14 @@ from colosseum_equipment.instruments.registry import _confirmed_generic_commands
 if TYPE_CHECKING:
     from colosseum_equipment.transports.base import Transport
 
+def _is_rs232(config: dict[str, Any]) -> bool:
+    from colosseum_equipment.transports.factory import resolve_connection
+    from colosseum_equipment.transports.visa import normalize_visa_resource
+
+    driver, address = resolve_connection("psu", config)
+    return driver == "serial" or normalize_visa_resource(address).upper().startswith("ASRL")
+
+
 _BASIC = (
     "set_voltage",
     "set_current_limit",
@@ -34,16 +42,22 @@ _BASIC = (
 
 @instrument_model("psu", "keysight-e3644a")
 @supported_commands(*_BASIC, "set_ovp_v", "get_ovp_v", "clear_protection")
+@_confirmed_generic_commands(*_BASIC, "set_ovp_v", "get_ovp_v", "clear_protection")
 class KeysightE3644A(GenericPSU):
     """Manual: https://www.keysight.com/us/en/assets/9018-01165/user-manuals/9018-01165.pdf
 
     Select the desired output range on the instrument before use; this driver
-    does not change ranges or enable the output when connecting.
+    does not change ranges or enable the output when connecting. GPIB and
+    RS-232 (null-modem cable, matching panel settings, rear connector not set
+    to relay control); there is no Ethernet. RS-232 enters remote mode with
+    ``SYST:REM`` before any other command; GPIB does not send it.
     """
 
     def __init__(self, transport: Transport, config: dict[str, Any]) -> None:
         if int(config.get("channels") or config.get("channel_count") or 1) != 1:
             raise EquipmentCapabilityError("E3644A has one output")
+        if _is_rs232(config):
+            transport.write("SYST:REM")
         super().__init__(transport, config)
 
     def clear_protection(self, *, channel: int = 1) -> None:

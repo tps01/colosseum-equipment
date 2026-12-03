@@ -32,6 +32,7 @@ def test_tek_waveform_csv_and_evidence_stay_quiet(
 ):
     reset_best_effort_warnings()
     scope = TekMdo4000Oscope(Transport(), {"model": "tektronix-mdo4000"})
+    scope._single_pending = scope._completed = True  # a completed driver-armed capture
     metadata = {"xinc_s": 0.5, "xorigin_s": 1.0, "capture_id": "capture-7"}
     monkeypatch.setattr(scope, "_read_waveform_points", lambda channel: ([2.0, 3.0], metadata))
     path = tmp_path / "wave.csv"
@@ -77,18 +78,20 @@ def test_blocking_capture_still_arms_then_waits(driver, monkeypatch):
 def test_tek_wait_requires_acquisition_stopped(monkeypatch):
     transport = Transport()
     scope = TekMdo4000Oscope(transport, {})
+    scope.arm_single()
     states = iter(["1", "0"])
     monkeypatch.setattr(scope, "get_acquire_state", lambda: next(states))
     monkeypatch.setattr("colosseum_equipment.instruments.oscope.tek_mdo4000.time.sleep", lambda _: None)
     scope.wait_complete(timeout_s=1)
-    # OPC=1 alone must not accept a still-running single sequence.
-    assert transport.queries == []
+    # OPC=1 alone must not accept a still-running single sequence; only the stopped poll counts acquisitions.
+    assert transport.queries == ["ACQuire:NUMACq?"]
 
 
 def test_tek_wait_times_out_while_still_running(monkeypatch):
     from colosseum_equipment.exceptions import EquipmentTimeoutError
 
     scope = TekMdo4000Oscope(Transport(), {})
+    scope.arm_single()
     ticks = iter([0, 0.001, 2])
     monkeypatch.setattr(scope, "get_acquire_state", lambda: "1")
     monkeypatch.setattr("colosseum_equipment.instruments.oscope.tek_mdo4000.time.monotonic", lambda: next(ticks))
@@ -102,11 +105,11 @@ def test_tek_wait_times_out_while_still_running(monkeypatch):
     [
         ("2,0,2,1,0.5,-1,0,0.01,0,128", "#180.5,-0.5", None),
         ("2,0,2,1,0.5,-1,0,0.01,0,128", "#190.5,-0.5", "truncated"),
-        ("2,0,2,1,0.5,-1,0,0.01,0,128", "0.5,nan", "invalid DS1054Z waveform samples"),
+        ("2,0,2,1,0.5,-1,0,0.01,0,128", "0.5,nan", "malformed waveform sample"),
         ("2,0,3,1,0.5,-1,0,0.01,0,128", "0.5,-0.5", "waveform truncated"),
-        ("2,0,2,1,0.5,-1,0,0.01,0,128", "0.5,-0.5,0.0", "point count"),
+        ("2,0,2,1,0.5,-1,0,0.01,0,128", "0.5,-0.5,0.0", "waveform has 3 points"),
         ("2,0,2,1,0,-1,0,0.01,0,128", "", "time axis"),
-        ("bad preamble", "", "invalid DS1054Z waveform preamble"),
+        ("bad preamble", "", "invalid rigol-ds1054z waveform preamble"),
     ],
 )
 def test_ds1054z_export_uses_ascii_volts_and_restores_transfer(
@@ -129,6 +132,7 @@ def test_ds1054z_export_uses_ascii_volts_and_restores_transfer(
     monkeypatch.setattr(transport, "query", query)
     scope = build_instrument("oscope", 1, {"model": "rigol-ds1054z"}, transport)
     monkeypatch.setattr(oscope, "get_cached_instrument", lambda *_: scope)
+    scope._single_pending = scope._completed = True  # a completed driver-armed capture
     path = tmp_path / "rigol.csv"
 
     if error:

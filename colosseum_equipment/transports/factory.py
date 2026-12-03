@@ -68,14 +68,81 @@ def resolve_connection(kind: str, config: dict[str, Any]) -> tuple[str, str]:
     return driver, address
 
 
-def _line_baud(kind: str, config: dict[str, Any], *, line_mode: bool, resource: str) -> int | None:
+def _line_baud(
+    kind: str,
+    config: dict[str, Any],
+    *,
+    line_mode: bool,
+    resource: str,
+    profile_baud: int | None = None,
+) -> int | None:
     asrl = resource.upper().startswith("ASRL")
-    if not line_mode and not (asrl and "baudrate" in config):
+    if not line_mode and not (asrl and ("baudrate" in config or profile_baud)):
         return None
-    default_baud = 9600 if kind == "gnss" else 115200
-    if line_mode:
-        return int(config.get("baudrate", default_baud))
-    return int(config["baudrate"])
+    if "baudrate" in config:
+        return int(config["baudrate"])
+    return profile_baud or (9600 if kind == "gnss" else 115200)
+
+
+_LINE_ENDINGS = {"lf": "\n", "crlf": "\r\n"}
+# Documented RS-232 profile per model slug: (default baudrate or None, line ending or None).
+_SERIAL_PROFILES: dict[str, tuple[int | None, str | None]] = {
+    "rigol-dp711": (9600, "\n"),
+    "rigol-dp712": (9600, "\n"),
+    "keysight-esg": (9600, "\n"),
+    "keysight-e4407b": (9600, "\n"),
+    "rohde-smiq04b": (9600, None),
+    **dict.fromkeys(
+        (
+            "rigol-dp811",
+            "rigol-dp813",
+            "rigol-dp821",
+            "rigol-dp821a",
+            "rigol-dp822",
+            "rigol-dp831",
+            "rigol-dp832",
+            "rigol-dp832a",
+            "bk-9115",
+        ),
+        (None, "\r\n"),
+    ),
+}
+# Their guides do not establish RS-232 framing, so the config must state it.
+_SERIAL_EXPLICIT = frozenset(
+    {
+        "rigol-dp2000",
+        "rigol-dsg3030",
+        "rigol-dsg3060",
+        "rigol-dsg3060b",
+        "rigol-dsg3136b",
+        "rigol-dsg800",
+        "rigol-dsg5000",
+        "siglent-ssg3000x",
+        "siglent-ssg5000x",
+        "siglent-ssg6000a",
+    },
+)
+
+
+def _serial_profile(kind: str, config: dict[str, Any], resource: str) -> tuple[int | None, str | None]:
+    """Return ``(default baudrate, line ending)`` for this row; an explicit config value wins."""
+    ending: str | None = None
+    explicit = config.get("line_ending")
+    if explicit not in (None, ""):
+        ending = _LINE_ENDINGS.get(str(explicit).lower())
+        if ending is None:
+            raise _open_failed(f"equipment.{kind} `line_ending` must be `lf` or `crlf`")
+    baud: int | None = None
+    model = str(config.get("model", "")).lower()
+    address = resource.upper()
+    if kind in {"psu", "vsg", "speca"} and address.startswith("ASRL"):
+        if model in _SERIAL_EXPLICIT and ("baudrate" not in config or ending is None):
+            raise _open_failed(f"{model} RS-232 requires explicit `baudrate` and `line_ending`")
+        baud, default_ending = _SERIAL_PROFILES.get(model, (None, None))
+        ending = ending or default_ending
+    elif kind == "psu" and model == "keithley-2260b" and address.endswith("::SOCKET"):
+        ending = ending or "\n"
+    return baud, ending
 
 
 def _open_visa(
@@ -105,15 +172,23 @@ def _open_visa(
     visa_backend = config.get("visa_backend")
     sim_definition = config.get("sim_definition")
     visa_library = config.get("visa_library")
+    profile_baud, line_ending = _serial_profile(kind, config, resource)
+    extra: dict[str, Any] = {}
+    if binary_load:
+        extra["binary_mode"] = True
+    if line_ending:
+        extra["line_ending"] = line_ending
     return VISATransport(
         resource,
         timeout=timeout,
         visa_backend=str(visa_backend) if visa_backend is not None else None,
         sim_definition=str(sim_definition) if sim_definition is not None else None,
         visa_library=str(visa_library) if visa_library is not None else None,
-        baudrate=_line_baud(kind, serial_config, line_mode=serial_line, resource=resource),
+        baudrate=_line_baud(
+            kind, serial_config, line_mode=serial_line, resource=resource, profile_baud=profile_baud,
+        ),
         line_mode=serial_line,
-        **({"binary_mode": True} if binary_load else {}),
+        **extra,
     )
 
 

@@ -1,7 +1,5 @@
 #!/usr/bin/env python3
 """Build GitHub Pages HTML for a Colosseum first-party plugin.
-
-Guides introduce practical workflows before the generated API reference.
 """
 
 from __future__ import annotations
@@ -46,6 +44,7 @@ API_MODULES: tuple[tuple[str, str, str], ...] = (
     ("analyzer", "colosseum_equipment.io.api.analyzer", "col.io.analyzer"),
     ("dio", "colosseum_equipment.io.api.dio", "col.io.dio"),
     ("i2c", "colosseum_equipment.io.api.i2c", "col.io.i2c"),
+    ("onewire", "colosseum_equipment.io.api.onewire", "col.io.onewire"),
     ("spi", "colosseum_equipment.io.api.spi", "col.io.spi"),
 )
 # Optional single-function pages: (rst_stem, "module:qualname", displayed name)
@@ -58,9 +57,9 @@ API_FUNCTIONS: tuple[tuple[str, str, str], ...] = (
     ),
 )
 GUIDES: tuple[str, ...] = (
-    "docs/documentation-history.md",
-    "docs/jtag.md",
-    "docs/equipment/digilent-ad3.md",
+    "docs/sphinx/source/guides/documentation-history.rst",
+    "docs/sphinx/source/guides/jtag.rst",
+    "docs/sphinx/source/guides/digilent-ad3.rst",
     "docs/sphinx/source/guides/api_conventions.rst",
     "docs/sphinx/source/guides/getting_started.rst",
     "docs/sphinx/source/guides/transports_support.rst",
@@ -232,7 +231,6 @@ See :doc:`/guides/api_conventions` for evidence and failure behavior.
 
 def _write_index(
     api_docs: list[str],
-    guide_names: list[str],
     config_names: list[str],
 ) -> None:
     lines = [
@@ -244,23 +242,18 @@ def _write_index(
         f"`Colosseum core documentation hub <{HUB_URL}>`__",
         "",
     ]
-    development = [
-        name
-        for name in guide_names
-        if name.endswith(("/development", "/driver-documentation-requests", "/documentation-history"))
-    ]
-    learning = [name for name in guide_names if name not in development]
-    learning.sort(key=lambda name: (not name.endswith("/getting_started"), name.endswith("/api_conventions")))
     sections = (
         ("Overview", ["readme"]),
-        ("Getting started and workflows", learning),
-        ("Configuration", config_names),
-        ("API reference", api_docs),
-        ("Development", development),
+        ("Getting started", ["guides/getting_started"]),
+        ("API reference", api_docs + ["guides/api_conventions"]),
+        ("Config reference", config_names),
+        ("Workflows", ["guides/instrument_workflows", "guides/rf_equipment", "guides/masks"]),
+        ("Development", ["guides/driver-documentation-requests"]),
     )
     for caption, names in sections:
         if names:
-            lines.extend([".. toctree::", "   :maxdepth: 1", "   :titlesonly:", f"   :caption: {caption}", ""])
+            depth = 2 if caption == "API reference" else 1
+            lines.extend([".. toctree::", f"   :maxdepth: {depth}", "   :titlesonly:", f"   :caption: {caption}", ""])
             lines.extend(f"   {name}" for name in names)
             lines.append("")
     (SITE_SOURCE / "index.rst").write_text("\n".join(lines), encoding="utf-8")
@@ -330,19 +323,55 @@ def _stage_config_reference() -> list[str]:
     return names
 
 
+def _stage_api_topics() -> None:
+    """Add task-specific documentation to the generated API reference pages."""
+    topics = REPO_ROOT / "docs" / "sphinx" / "source" / "api"
+    for source in sorted(topics.glob("*.rst")):
+        target = SITE_SOURCE / "api" / source.name
+        topic = _sanitize_guide(source.read_text(encoding="utf-8")).strip()
+        if target.is_file():
+            page = target.read_text(encoding="utf-8").rstrip()
+            target.write_text(f"{page}\n\n{topic}\n", encoding="utf-8")
+        else:
+            target.write_text(topic + "\n", encoding="utf-8")
+
+
+def _add_api_navigation() -> list[str]:
+    """Group the reference by public namespace while keeping the module URLs."""
+    for group in ("equipment", "io"):
+        target = SITE_SOURCE / "api" / f"{group}.rst"
+        page = target.read_text(encoding="utf-8").rstrip()
+        pages = sorted(stem for stem, _, col_path in (*API_MODULES, *API_FUNCTIONS)
+                       if col_path.startswith(f"col.{group}."))
+        toc = "\n".join(f"   {stem}" for stem in pages)
+        title, rule, body = page.split("\n", 2)
+        target.write_text(
+            f"{title}\n{rule}\n\n.. toctree::\n   :maxdepth: 1\n\n{toc}\n\n{body.strip()}\n",
+            encoding="utf-8",
+        )
+    return ["api/equipment", "api/io"]
+
+
 def stage() -> None:
-    # Fail when a root API export has no reference/navigation entry.
-    api_source = REPO_ROOT / "colosseum_equipment" / "api" / "__init__.py"
-    exported = next(
-        ast.literal_eval(node.value)
-        for node in ast.parse(api_source.read_text(encoding="utf-8-sig")).body
-        if isinstance(node, ast.Assign)
-        and any(isinstance(target, ast.Name) and target.id == "__all__" for target in node.targets)
-    )
-    documented = {path.rsplit(".", 1)[-1] for _, _, path in (*API_MODULES, *API_FUNCTIONS)}
-    missing = set(exported) - documented
-    if missing:
-        raise SystemExit(f"Public API missing from Pages inventory: {sorted(missing)}")
+    # Check both namespaces before rendering their public API indexes.
+    for namespace, rel_path in (
+        ("col.equipment", "colosseum_equipment/api/__init__.py"),
+        ("col.io", "colosseum_equipment/io/api/__init__.py"),
+    ):
+        source = (REPO_ROOT / rel_path).read_text(encoding="utf-8-sig")
+        exported = next(
+            ast.literal_eval(node.value)
+            for node in ast.parse(source).body
+            if isinstance(node, ast.Assign)
+            and any(isinstance(target, ast.Name) and target.id == "__all__" for target in node.targets)
+        )
+        documented = {
+            col_path.rsplit(".", 1)[-1]
+            for _, _, col_path in (*API_MODULES, *API_FUNCTIONS)
+            if col_path.rsplit(".", 1)[0] == namespace
+        }
+        if missing := set(exported) - documented:
+            raise SystemExit(f"Public API missing from {namespace} Pages inventory: {sorted(missing)}")
     _check_config_reference()
     if SITE_SOURCE.exists():
         shutil.rmtree(SITE_SOURCE)
@@ -358,7 +387,6 @@ def stage() -> None:
     if not api_docs:
         raise SystemExit("API_MODULES / API_FUNCTIONS must list at least one public API")
 
-    guide_names: list[str] = []
     guides_dir = SITE_SOURCE / "guides"
     for rel in GUIDES:
         src = REPO_ROOT / rel
@@ -366,7 +394,6 @@ def stage() -> None:
             raise SystemExit(f"Missing guide: {src}")
         guides_dir.mkdir(parents=True, exist_ok=True)
         name = Path(rel).stem
-        guide_names.append(f"guides/{name}")
         text = src.read_text(encoding="utf-8")
         if src.suffix == ".md":
             text = subprocess.check_output(
@@ -378,9 +405,10 @@ def stage() -> None:
         text = _sanitize_guide(text)
         (guides_dir / f"{name}.rst").write_text(text, encoding="utf-8")
 
+    _stage_api_topics()
     _write_conf(_read_version())
     config_names = _stage_config_reference()
-    _write_index(api_docs, guide_names, config_names)
+    _write_index(_add_api_navigation(), config_names)
 
 
 def build_html() -> Path:

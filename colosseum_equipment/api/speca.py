@@ -350,6 +350,10 @@ def measure_obw_hz(
 ) -> float:
     """Measure occupied bandwidth in hertz (instrument OBW when available, else host trace).
 
+    Named instrument profiles use their documented native OBW result or raise
+    ``EquipmentCapabilityError``; only the ``generic`` profile falls back to the host
+    threshold search over the trace, and the threshold parameters apply to that fallback alone.
+
     :param speca_id: Configured ``equipment.speca`` ID.
 
     :param start_hz: Lower analysis bound in hertz (host fallback).
@@ -485,6 +489,9 @@ def preset(*, speca_id: EquipmentId) -> None:
 @command
 def save_screenshot(*, speca_id: int, path: str, key: str = "") -> None:
     """Save a display screenshot and register an artifact (vendor-specific).
+
+    Only profiles with a documented screen-capture command support this; others raise
+    ``EquipmentCapabilityError`` before any I/O.
 
     :param speca_id: Configured ``equipment.speca`` ID.
 
@@ -923,6 +930,8 @@ def toggle_trigger_delay(*, speca_id: EquipmentId, enabled: bool) -> None:
 @broadcastable("speca", "speca_id")
 def user_preset(*, speca_id: EquipmentId) -> None:
     """Recall user preset 1.
+
+    Profiles without a documented user-preset command raise ``EquipmentCapabilityError``.
 
     :param speca_id: Configured ``equipment.speca`` ID.
     """

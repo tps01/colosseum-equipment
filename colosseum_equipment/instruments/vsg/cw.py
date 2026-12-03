@@ -63,7 +63,7 @@ class CwSignalGenerator(GenericVSG):
         self._scpi.write(f"ROSC:SOUR {token}")
 
 
-@instrument_model("vsg", "rohde-smiq04b", "keysight-8648c", "keysight-83650l")
+@instrument_model("vsg", "rohde-smiq04b")
 @supported_commands(
     "set_frequency",
     "set_power",
@@ -73,12 +73,25 @@ class CwSignalGenerator(GenericVSG):
     "preset",
     "wait_complete",
 )
+@_confirmed_generic_commands("set_frequency", "preset", "wait_complete")
 class LegacyScpiCw(GenericVSG):
     """SCPI personality only; frequency/level/output controls, no modulation.
 
     References: SMIQ operating manual vol.2 1125.5610.12-11, SOURce/OUTPut;
     8648A/B/C/D operation guide, ch.2 SCPI; 8360 L user guide, SCPI summary.
+
+    R&S SMIQ04B: serial control uses a null-modem cable at 9600 baud, 8-N-1
+    (a CR or LF puts the unit in remote); the IEC/IEEE bus has its own EOI or
+    terminator setting. Readbacks return programmed settings.
     """
+
+    _output_node = "OUTP:STAT"
+
+    def set_output(self, enabled: bool) -> None:
+        self._scpi.write(f"{self._output_node} {'ON' if enabled else 'OFF'}")
+
+    def measure_output_state(self) -> bool:
+        return bool(int(float(self._scpi.query(f"{self._output_node}?"))))
 
     def set_power(self, power_dbm: float) -> None:
         self._scpi.write(f"POW {power_dbm:.6f}DBM")
@@ -87,12 +100,41 @@ class LegacyScpiCw(GenericVSG):
         return self._scpi.query_float("FREQ:CW?")
 
 
+@instrument_model("vsg", "keysight-8648c")
+class Keysight8648c(LegacyScpiCw):
+    """HP/Agilent 8648A/B/C/D over HP-IB with SCPI; explicit headers and units.
+
+    The guide lists ``OUTP:STAT``, ``FREQ:CW <value> <units>`` and
+    ``POW:AMPL <value> <units>``; the abbreviated forms are not established.
+    """
+
+    def set_frequency(self, frequency: float) -> None:
+        self._scpi.write(f"FREQ:CW {frequency:.6f} HZ")
+
+    def set_power(self, power_dbm: float) -> None:
+        self._scpi.write(f"POW:AMPL {power_dbm:.6f} DBM")
+
+
+@instrument_model("vsg", "keysight-83650l")
+class Keysight83650l(LegacyScpiCw):
+    """HP/Agilent 8360 L-Series in SCPI mode over GPIB.
+
+    RF output is ``POWer:STATe``. Select the SCPI programming language first;
+    the network-analyzer language and CIIL use other syntax.
+    """
+
+    _output_node = "POW:STAT"
+
+
 @instrument_model("vsg", "anritsu-mg3692c")
 @supported_commands("set_frequency", "set_power", "set_output", "preset", "wait_complete")
+@_confirmed_generic_commands("set_output", "preset", "wait_complete")
 class AnritsuMg3692c(GenericVSG):
     """10370-10375 MG369xC SCPI Programming Manual, frequency/power/output.
 
     Select SCPI on the front panel first; the native language is incompatible.
+    An SCPI reset defaults RF off; a native GPIB-language reset defaults RF on.
+    Remote interfaces are GPIB and VXI-11 LAN; do not drive both at once.
     """
 
     def set_frequency(self, frequency: float) -> None:

@@ -10,10 +10,11 @@ import math
 
 from colosseum_equipment.exceptions import EquipmentCapabilityError, EquipmentResponseError
 from colosseum_equipment.instruments._capabilities import supported_commands
-from colosseum_equipment.instruments.registry import instrument_model
+from colosseum_equipment.instruments.registry import _confirmed_generic_commands, instrument_model
 from colosseum_equipment.instruments.speca.generic import GenericSpecA
 from colosseum_equipment.instruments.speca.trace_csv import parse_trace_amplitudes
 
+_TRACE_ANALYSIS = ("save_trace_data", "measure_bw", "measure_center_frequency_hz", "measure_trace_power_at_frequency")
 _CONTROLS = (
     "set_center_frequency",
     "set_start_frequency",
@@ -79,11 +80,13 @@ class Hp8593e(HpLegacySpectrum):
 
 
 @instrument_model("speca", "keysight-8563ec")
-@supported_commands(*_CONTROLS, "save_trace_data", "measure_bw", "measure_center_frequency_hz", "measure_trace_power_at_frequency")
+@supported_commands(*_CONTROLS, *_TRACE_ANALYSIS)
+@_confirmed_generic_commands(*_TRACE_ANALYSIS)
 class Hp8563ec(HpLegacySpectrum):
     """Native parameter-unit trace A transfer, with 601 points.
 
-    Select dBm amplitude units explicitly before export. The native ``TRA?``
+    Select dBm amplitude units (``AUNITS DBM;``) before export; the units are verified,
+    never changed. The native ``TRA?``
     transfer leaves trace A in view mode; this is an intentional exception to
     passive exports. Fetching does not clear the trace or initiate a sweep.
     """
@@ -96,6 +99,7 @@ class Hp8563ec(HpLegacySpectrum):
     ) -> tuple[list[float], list[float]]:
         if trace != 1:
             raise EquipmentCapabilityError("only trace A (trace 1) is implemented")
+        self._scpi.require_setting("AUNITS?;", "DBM")
         self._scpi.write("TDF P;")
         values = parse_trace_amplitudes(self._scpi.query("TRA?;"))
         start = self._scpi.query_float("FA?;")

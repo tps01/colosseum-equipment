@@ -1,12 +1,16 @@
 from __future__ import annotations
 
 import re
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from typing import TYPE_CHECKING
 
 from colosseum.logging import get_logger
 
-from colosseum_equipment.exceptions import EquipmentCapabilityError, EquipmentResponseError
+from colosseum_equipment.exceptions import (
+    EquipmentCapabilityError,
+    EquipmentResponseError,
+    EquipmentTimeoutError,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -264,6 +268,40 @@ class SCPIHelper:
         if (result := self._query_integer("*OPC?")) != 1:
             raise EquipmentResponseError(f"*OPC? returned {result}; expected 1")
 
+    def wait_opc_within(self, timeout_s: float, *, label: str) -> None:
+        """Block on one strict ``*OPC?`` for up to ``timeout_s``; a timed-out query is never retried.
+
+        The transport timeout is restored afterwards. After a timeout the transport is flushed, so a
+        late reply cannot be read as the answer to a later query.
+        """
+        transport = self._transport
+        setter = getattr(transport, "set_timeout_s", None)
+        previous = getattr(transport, "_timeout", None)
+        try:
+            if callable(setter):
+                setter(float(timeout_s))
+            self.wait_opc()
+        except EquipmentResponseError:
+            raise
+        except Exception as exc:
+            flush = getattr(transport, "flush", None)
+            if callable(flush):
+                with suppress(Exception):
+                    flush()
+            raise EquipmentTimeoutError(f"{label} did not complete within {timeout_s}s") from exc
+        finally:
+            if callable(setter) and previous is not None:
+                with suppress(Exception):
+                    setter(float(previous))
+
+    def checked_write(self, command: str, *, label: str) -> None:
+        """Write an option-dependent setting, then surface a queued instrument error."""
+        self.drain_error_queue()
+        self.write(command)
+        errors = [entry for entry in self.drain_error_queue() if not is_no_error(entry)]
+        if errors:
+            raise EquipmentCapabilityError(f"{label} rejected {command}: {errors[0]}")
+
     def wait_to_continue(self) -> None:
         self.write("*WAI")
 
@@ -296,6 +334,14 @@ class SCPIHelper:
             if code == 0:
                 break
         return errors
+
+
+def is_no_error(entry: str) -> bool:
+    """True for a ``0,"No error"`` style ``SYST:ERR?`` reply."""
+    try:
+        return int(float(entry.split(",", 1)[0])) == 0
+    except ValueError:
+        return False
 
 
 def wait_opc(scpi: SCPIHelper) -> None:

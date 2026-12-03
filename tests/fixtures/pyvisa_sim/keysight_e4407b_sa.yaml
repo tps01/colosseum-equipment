@@ -21,6 +21,13 @@ devices:
       - q: "CALC:MARK1:MAX"
       - q: "TRAC:DATA? TRACE1"
         r: "-42.5,-41.0,-40.5,-41.5,-43.0"
+      - q: "UNIT:POW?"
+        r: "DBM"
+      - q: "FORM:DATA?"
+        r: "ASC"
+      - q: "FORM:DATA ASC"
+      - q: "SENS:SWE:POIN?"
+        r: "5"
       - q: "SYST:ERR?"
         r: "0,No error"
     properties:
