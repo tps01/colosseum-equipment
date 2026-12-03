@@ -304,7 +304,7 @@ serial defaults to 9600 baud with LF framing. Only the `generic` profile
 still warns.
 
 | `model` slug | Kind | Manual | Notes |
-| --- | --- | --- | --- |
+| ------------------ | ------ | ---------------- | ------------------------------------------------------------ |
 | `rigol-dg1022z` | asg | <https://www.rigolna.com/support/downloads/> | generic SCPI |
 | `rigol-dg1032z` | asg | <https://www.rigolna.com/support/downloads/> | generic SCPI |
 | `rigol-dg1062z` | asg | <https://www.rigolna.com/support/downloads/> | generic SCPI |
