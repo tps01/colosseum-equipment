@@ -72,6 +72,10 @@ class Bk9115PSU(_MultiRangePSU):
 
     _output_message = "9115 has one output"
 
+    def set_output(self, enabled: bool, *, channel: int = 1) -> None:
+        self._require_channel(channel)
+        self._scpi.write("OUTP 1" if enabled else "OUTP 0")
+
     def get_ovp_enabled(self, *, channel: int = 1) -> bool:
         self._require_channel(channel)
         return _binary(self._scpi.query("VOLT:PROT:STAT?"), "OVP state", textual=False)
