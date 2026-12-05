@@ -31,7 +31,6 @@ _TIER1_RULES: tuple[_PatternRule, ...] = (
     _PatternRule("SSA3021X PLUS", "speca", "siglent-ssa3021x-plus"),
     _PatternRule("SSA3032X PLUS", "speca", "siglent-ssa3032x-plus"),
     _PatternRule("SSA3075X PLUS", "speca", "siglent-ssa3075x-plus"),
-    _PatternRule("TDK-LAMBDA", "psu", "tdk-genesys"),
     _PatternRule("2260B", "psu", "keithley-2260b"),
     _PatternRule("LDA-302P-1", "attn", "vaunix-lda-302p-1"),
     _PatternRule("LDA-302P-H", "attn", "vaunix-lda-302p-h"),
@@ -433,6 +432,7 @@ def _longest_catalog_match(vendor: str, text: str) -> IdnMatch | None:
 
 
 _LAMBDA_VENDOR = re.compile(r"(?:^|[^A-Z0-9])LAMBDA(?:[^A-Z0-9]|$)")
+_GENESYS_PLUS_MODEL = re.compile(r"G(?:H|B)?S?(?:PL|PS|P)?\d+(?:\.\d+)?-\d+(?:\.\d+)?")
 # A digit is required so the word GENESYS is not a GEN rating.
 _LAMBDA_GEN_MODEL = re.compile(
     r"(?:^|[^A-Z0-9])GENH?\d+(?:\.\d+)?-\d+(?:\.\d+)?(?:-[A-Z0-9]+)*",
@@ -454,15 +454,21 @@ def classify_idn(idn: str) -> IdnMatch | None:
     normalized = idn.strip().upper()
     if not normalized:
         return None
-    fields = [_alnum(field) for field in normalized.split(",")[:2]]
+    identity = normalized.split(",")[:2]
+    fields = [_alnum(field) for field in identity]
     # Vendor and model fields only: a short token must not win from a serial or firmware field.
     match = _longest_catalog_match(fields[0], ",".join(fields))
     if match:
         return match
-    if lambda_gen_identity(normalized):
+    model = identity[1].strip() if len(identity) > 1 else ""
+    identity_text = ",".join(identity)
+    if lambda_gen_identity(identity_text) or (
+        _LAMBDA_VENDOR.search(identity[0]) is not None
+        and _GENESYS_PLUS_MODEL.fullmatch(model) is not None
+    ):
         return IdnMatch(kind="psu", model="tdk-genesys")
     for rule in _TIER2_RULES:
-        if rule.substring.upper() in normalized:
+        if rule.substring.upper() in identity_text:
             return IdnMatch(kind=rule.kind, model=rule.model)
     return None
 
