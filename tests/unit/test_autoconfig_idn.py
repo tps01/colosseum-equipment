@@ -44,6 +44,26 @@ def test_unknown_idn_returns_none() -> None:
     assert classify_idn("ACME,GEN30-50,1,1") is None
 
 
+@pytest.mark.parametrize(
+    "identity",
+    [
+        "TDK-Lambda,Z20-30,25B1234,1.0-C1",
+        "TDK-Lambda,UNKNOWN,GEN60-25,1.0",
+        "ACME,UNKNOWN,SIGNAL GENERATOR,1.0",
+        "ACME,UNKNOWN,1,POWER SUPPLY",
+    ],
+)
+def test_autoconfig_requires_model_evidence(identity: str) -> None:
+    assert classify_idn(identity) is None
+
+
+@pytest.mark.parametrize("model", ["G40-85", "GH40-38", "GS40-85", "GBS40-85"])
+def test_lambda_genesys_plus_model_identifies_the_scpi_driver(model: str) -> None:
+    match = classify_idn(f"TDK-Lambda,{model},1234,G:1.2")
+    assert match is not None
+    assert (match.kind, match.model) == ("psu", "tdk-genesys")
+
+
 def test_lambda_gen_family_maps_to_genesys_scpi() -> None:
     identities = (
         "LAMBDA,GEN60-25-LAN,S/N:26M5470,REV:1U:4.0-AP17",
