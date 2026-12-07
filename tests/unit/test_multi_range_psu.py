@@ -48,8 +48,8 @@ def test_bk_9115_uses_documented_source_ovp_and_power_commands() -> None:
     assert transport.written == [
         "VOLT 12.500000",
         "CURR 1.250000",
-        "OUTP ON",
-        "OUTP OFF",
+        "OUTP 1",
+        "OUTP 0",
         "VOLT:PROT 15.000000",
         "VOLT:PROT:STAT ON",
         "PROT:CLE",
