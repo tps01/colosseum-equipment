@@ -45,11 +45,10 @@ _OPTIONS: dict[str, dict[str, frozenset[str] | None]] = {
 class KeysightSweepBase(GenericVSG):
     """Undecorated CW, step-sweep and list code shared by every Keysight source family.
 
-    Class attributes carry the per-family limits. Waveform words are big-endian on every
-    Keysight family; the uploader converts the payload once.
+    Class attributes carry the per-family limits. Waveform endianness is left to the
+    caller that builds the IQ file.
     """
 
-    _iq_byte_order = "big"
     _dwell_min_s = 0.0001
     _dwell_max_s = 100.0
     _dwell_whole_ms = False

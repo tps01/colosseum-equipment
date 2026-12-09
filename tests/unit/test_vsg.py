@@ -218,10 +218,6 @@ def test_keysight_esg_vector_modulation_uses_dm_stat() -> None:
     assert transport.written == ["DM:STAT 1"]
 
 
-# Keysight instruments take big-endian words; the file holds little-endian int16 samples.
-_BIG_ENDIAN_16 = b"\x01\x00\x03\x02" * 4
-
-
 def _waveform(tmp_path, payload: bytes):
     path = tmp_path / "iq.bin"
     path.write_bytes(payload)
@@ -313,7 +309,7 @@ def test_upload_waveform_auto_tcpip_uses_ftp(tmp_path) -> None:
     assert transport.raw_written == []
     assert store["cmd"] == "STOR /USER/BBG1/WAVEFORM/IQ.bin"
     assert store["blocksize"] == 8192
-    assert store["sent"] == _BIG_ENDIAN_16
+    assert store["sent"] == payload
     mock_ftp.login.assert_called_once_with(user="anonymous", passwd="")
 
 
@@ -338,7 +334,7 @@ def test_upload_waveform_ftp_fallback(tmp_path) -> None:
         inst.upload_waveform(str(waveform), "WFM1:IQ.bin")
     assert store["cmd"] == "STOR /USER/BBG1/WAVEFORM/IQ.bin"
     assert store["blocksize"] == 8192
-    assert store["sent"] == _BIG_ENDIAN_16
+    assert store["sent"] == payload
 
 
 def test_upload_method_config_selects_tcpip(tmp_path) -> None:
@@ -372,7 +368,7 @@ def test_upload_method_call_overrides_config(tmp_path) -> None:
     ):
         inst.upload_waveform(str(waveform), "WFM1:IQ.bin", method="ftp")
     assert transport.raw_written == []
-    assert store["sent"] == _BIG_ENDIAN_16
+    assert store["sent"] == payload
     assert store["blocksize"] == 8192
 
 
@@ -829,12 +825,13 @@ def test_x_series_option_tables_gate_arb_and_modulation() -> None:
     assert io.written == ["OUTP:MOD OFF"]
 
 
-def test_x_series_waveform_upload_is_big_endian(tmp_path) -> None:
+def test_x_series_waveform_upload_preserves_file_bytes(tmp_path) -> None:
     path = tmp_path / "iq.bin"
-    path.write_bytes(b"\x01\x00\x02\x00" * 2)
+    payload = b"\x01\x00\x02\x00" * 2
+    path.write_bytes(payload)
     inst, io = _vsg("keysight-n5172b", {"*OPT?": "655", "*OPC?": "1"})
     inst.upload_waveform(str(path), "WFM1:IQ.bin", method="tcpip")
-    assert io.raw_written == [b'MMEM:DATA "WFM1:IQ.bin", #18\x00\x01\x00\x02\x00\x01\x00\x02\n']
+    assert io.raw_written == [b'MMEM:DATA "WFM1:IQ.bin", #18' + payload + b"\n"]
 
 
 def test_esg_reference_and_arb_gates() -> None:

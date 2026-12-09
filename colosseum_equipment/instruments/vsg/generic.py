@@ -32,8 +32,7 @@ class GenericVSG(ScpiInstrumentMixin):
     """Generic SCPI vector/signal generator (IEEE 488.2 + SCPI-99 mnemonics)."""
 
     _model = "generic"
-    # Waveform transfer layout; Keysight classes override the byte order and directory.
-    _iq_byte_order = "little"
+    # Waveform FTP directory; Keysight classes override when needed.
     _ftp_dir = "/USER/BBG1/WAVEFORM"
     _identity_cache: str | None = None
 
@@ -106,7 +105,6 @@ class GenericVSG(ScpiInstrumentMixin):
             remote_name,
             first_last_blanking=first_last_blanking,
             method=method,
-            byte_order=self._iq_byte_order,
             ftp_dir=self._ftp_dir,
         )
 

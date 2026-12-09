@@ -56,7 +56,7 @@ outside their documented subset.
 | `controlbyweb-webrelay` | relay | ControlByWeb Integration Manual | `state.xml` HTTP GET |
 | `controlbyweb-x410` | relay | ControlByWeb Integration Manual | `state.json` HTTP GET |
 | `keysight-edu34450a` | dmm | EDU34450A Programming Guide | DC V/I/R |
-| `keysight-esg` | vsg | E4400-90506 | CW, step sweeps (2-65535 points), list sweeps (up to 1601 points), `ROSC:SOUR:AUTO` reference; Dual ARB (E4438C, option 001/601/002/602) uploads big-endian; markers refused; RS-232 defaults to 9600 baud, LF |
+| `keysight-esg` | vsg | E4400-90506 | CW, step sweeps (2-65535 points), list sweeps (up to 1601 points), `ROSC:SOUR:AUTO` reference; Dual ARB (E4438C, option 001/601/002/602); markers refused; RS-232 defaults to 9600 baud, LF |
 | `keysight-e4407b` | speca | E4407B manual | - |
 | `tektronix-rsa5100b` | rtsa | RSA5100B manual | IQ capture |
 | `tdk-genesys` | psu | Genesys user guide | OVP/OCP |
@@ -499,7 +499,7 @@ still warns.
 | `keysight-n5171b` | vsg | <https://www.keysight.com/vn/en/support/N5182B/mxg-x-series-rf-vector-signal-generator-9-khz-6-ghz.html> | `KeysightSweptGenerator`; analog only (analog modulation needs `UNT`, pulse needs `UNU` or `UNW`), every ARB, trigger, upload and delete call refused |
 | `keysight-n5172b` | vsg | <https://www.keysight.com/vn/en/support/N5182B/mxg-x-series-rf-vector-signal-generator-9-khz-6-ghz.html> | `KeysightSweptGenerator`; ARB needs option 653/655; analog modulation needs `UNT`; pulse needs `UNW` |
 | `keysight-n5181b` | vsg | <https://www.keysight.com/vn/en/support/N5182B/mxg-x-series-rf-vector-signal-generator-9-khz-6-ghz.html> | `KeysightSweptGenerator`; analog MXG, ARB refused |
-| `keysight-n5182b` | vsg | <https://www.keysight.com/vn/en/support/N5182B/mxg-x-series-rf-vector-signal-generator-9-khz-6-ghz.html> | `KeysightSweptGenerator`; ARB needs option 656/657; waveforms upload big-endian |
+| `keysight-n5182b` | vsg | <https://www.keysight.com/vn/en/support/N5182B/mxg-x-series-rf-vector-signal-generator-9-khz-6-ghz.html> | `KeysightSweptGenerator`; ARB needs option 656/657; waveform endianness is caller-owned |
 
 ## Implemented IO drivers
 
