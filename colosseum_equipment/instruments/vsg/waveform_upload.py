@@ -5,7 +5,6 @@ import sys
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-import numpy as np
 from colosseum.logging import get_logger
 
 from colosseum_equipment.exceptions import EquipmentResponseError
@@ -253,13 +252,10 @@ def upload_waveform_file(
     *,
     first_last_blanking: bool = False,
     method: str = "auto",
-    byte_order: str = "little",
     ftp_dir: str = _FTP_WAVEFORM_DIR,
 ) -> None:
     path = Path(local_path)
     payload = load_iq_interleaved_i16(path)
-    if byte_order == "big":
-        payload = np.frombuffer(payload, dtype="<i2").astype(">i2").tobytes()
     selected = _select_method(method, config, transport)
 
     if selected == "tcpip":

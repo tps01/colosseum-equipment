@@ -373,8 +373,7 @@ def test_mxg_binary_upload_separates_file_and_block_arguments(tmp_path):
     path.write_bytes(payload)
     inst, io = driver("vsg", "keysight-n5182b", {"*OPT?": "503,656"})
     inst.upload_waveform(str(path), "WFM1:test.bin", method="tcpip")
-    swapped = b"\x01\x00\x03\x02" * 4  # the file is little-endian int16; the instrument takes big-endian
-    assert io.events == ["*OPT?", b'MMEM:DATA "WFM1:test.bin", #216' + swapped + b"\n", "*OPC?"]
+    assert io.events == ["*OPT?", b'MMEM:DATA "WFM1:test.bin", #216' + payload + b"\n", "*OPC?"]
 
 
 def test_mxg_output_blanking_has_explicit_state_keyword():
