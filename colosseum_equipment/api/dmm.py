@@ -374,8 +374,9 @@ def set_function(*, dmm_id: EquipmentId, function: str, channel: int = 1) -> Non
     """Set measurement function (e.g. ``VOLT:DC``, ``CURR:AC``, ``RES``).
 
     :param dmm_id: Configured ``equipment.dmm`` ID.
-    :param function: Measurement function token, such as VOLT:DC, CURR:AC, or RES. Supported
-        functions depend on the meter.
+    :param function: Measurement function SCPI token. Common values are ``VOLT:DC``,
+        ``VOLT:AC``, ``CURR:DC``, ``CURR:AC``, ``RES``, and ``FREQ``; exact support depends on
+        the meter.
     :param channel: Physical channel (1-based); availability depends on the model.
     """
     _logger.info("Setting function on DMM %s channel %s to %s", dmm_id, channel, function)
@@ -429,7 +430,8 @@ def set_trigger_source(*, dmm_id: EquipmentId, source: str, channel: int = 1) ->
     """Set trigger source (e.g. ``IMM``, ``EXT``, ``BUS``).
 
     :param dmm_id: Configured ``equipment.dmm`` ID.
-    :param source: DMM trigger token, such as IMM, EXT, or BUS; support depends on the meter.
+    :param source: Trigger source: typically ``IMM``, ``EXT``, or ``BUS``; support depends on
+        the meter.
     :param channel: Physical channel (1-based); availability depends on the model.
     """
     _logger.info("Setting trigger source on DMM %s channel %s to %s", dmm_id, channel, source)

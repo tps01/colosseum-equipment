@@ -376,8 +376,8 @@ def set_acquire_mode(*, oscope_id: EquipmentId, mode: str) -> None:
     """Set acquire mode (``sample`` / ``peak`` / ``average`` / ``hres``).
 
     :param oscope_id: Configured ``equipment.oscope`` ID.
-    :param mode: Model-specific acquisition or trigger mode token. Use the configured scope's
-        supported command vocabulary.
+    :param mode: ``sample``, ``peak``, ``average``, or ``hres``. Models may accept only a
+        subset of these names.
     """
     _logger.info("Setting acquire mode on scope %s to %s", oscope_id, mode)
     _inst(oscope_id).set_acquire_mode(mode)
@@ -410,8 +410,7 @@ def set_channel_coupling(*, oscope_id: EquipmentId, channel: int, coupling: str)
     :param oscope_id: Configured ``equipment.oscope`` ID.
     :param channel: Physical channel, numbered from 1. Defaults to 1; valid channels depend on
         the configured model and fitted modules.
-    :param coupling: Channel coupling token, typically AC, DC, or GND; only use modes supported
-        by the scope.
+    :param coupling: ``AC``, ``DC``, or ``GND`` when the scope supports that mode.
     """
     _logger.info("Setting coupling on scope %s channel %s to %s", oscope_id, channel, coupling)
     _inst(oscope_id).set_channel_coupling(channel, coupling)
@@ -578,8 +577,7 @@ def set_trigger_mode(*, oscope_id: EquipmentId, mode: str) -> None:
     """Set trigger mode (``auto`` / ``normal`` / ``single``).
 
     :param oscope_id: Configured ``equipment.oscope`` ID.
-    :param mode: Model-specific acquisition or trigger mode token. Use the configured scope's
-        supported command vocabulary.
+    :param mode: ``auto``, ``normal``, ``single``, or ``stop``. Models may accept only a subset.
     """
     _logger.info("Setting trigger mode on scope %s to %s", oscope_id, mode)
     _inst(oscope_id).set_trigger_mode(mode)
@@ -591,8 +589,7 @@ def set_trigger_slope(*, oscope_id: EquipmentId, slope: str) -> None:
     """Set edge trigger slope (``rising`` / ``falling``).
 
     :param oscope_id: Configured ``equipment.oscope`` ID.
-    :param slope: Trigger edge token, such as POS or NEG; supported tokens depend on the
-        selected driver.
+    :param slope: ``rising`` or ``pos`` for rising edge; ``falling`` or ``neg`` for falling.
     """
     _logger.info("Setting trigger slope on scope %s to %s", oscope_id, slope)
     _inst(oscope_id).set_trigger_slope(slope)
@@ -604,7 +601,8 @@ def set_trigger_source(*, oscope_id: EquipmentId, source: str) -> None:
     """Set edge trigger source (e.g. ``CH1``).
 
     :param oscope_id: Configured ``equipment.oscope`` ID.
-    :param source: Trigger source token accepted by the configured scope, such as CHAN1 or EXT.
+    :param source: Trigger source token for the configured scope (for example ``CHAN1``,
+        ``CH1``, ``EXT``, or ``LINE``).
     """
     _logger.info("Setting trigger source on scope %s to %s", oscope_id, source)
     _inst(oscope_id).set_trigger_source(source)

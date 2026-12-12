@@ -3,9 +3,8 @@ Config reference
 
 A config row is one TOML table. One row uses ``[dotted.path]``. Use
 ``[[dotted.path]]`` only when the sample shows two or more rows of that same
-section. When the section is present, ``normalize_sections`` requires the
-integer id field. ``require_item`` rejects a row that omits a required key or
-sets it to an empty string or ``None``.
+section. When the section is present, the integer id field is required. Other
+required keys are checked when that row is used.
 
 Comments on each line come from the code that reads the key: the transport
 factory, ``VISATransport``, and the instrument or I/O backend. A key that is
@@ -40,7 +39,7 @@ or ``https://`` resource selects HTTP; otherwise the driver is ``visa``.
    resource = "TCPIP0::192.0.2.10::INSTR"     # required on VISA kinds
    driver = "visa"                            # optional; sim, visa, serial, or http; else inferred
    model = "generic"                          # optional; default generic; non-empty skips *IDN?
-   interface = "usb"                          # optional; open_transport and instruments do not read it
+   interface = "usb"                          # optional; accepted and ignored by open_transport and instruments
    timeout = 5.0                              # optional; seconds; default 5.0
    visa_backend = "sim"                       # optional; "sim" requires sim_definition; any other value keeps the default manager
    visa_library = "visa32.dll"                # optional; ResourceManager argument when visa_backend is not sim

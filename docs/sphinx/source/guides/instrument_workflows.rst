@@ -10,18 +10,27 @@ fixtures establish command flow and known responses, not hardware support or
 instrument accuracy.
 
 The other fragments below are **live-bench recipes**. Put the selected fragment
-inside ``main`` in this scaffold, create ``config.toml`` with the matching
-instrument rows, replace example resources/limits with your bench values, and
-run ``colosseum run recipe.py -g config.toml``::
+inside ``main``. Create ``config.toml`` with the matching instrument rows and
+replace example resources/limits with your bench values.
+
+CLI path (``colosseum run recipe.py -g config.toml`` loads config; omit
+``load_config`` / ``endex``)::
 
    import colosseum as col
 
    def main() -> None:
-       # Insert one recipe here; CLI loads config.toml before this function.
+       # Insert one recipe here.
        pass
 
-   if __name__ == "__main__":
+Direct-Python path (script loads config and finalizes)::
+
+   import colosseum as col
+
+   def main() -> None:
        col.config.load_config("config.toml")
+       # Insert one recipe here.
+
+   if __name__ == "__main__":
        main()
        col.endex()
 
@@ -48,9 +57,11 @@ The complete offline acceptance script includes required and optional checks::
 It deliberately records one optional FAIL on a valid DMM acquisition and exits
 0 when required checks pass. Inspect ``summary.txt`` for the required PASS
 checks, ``execution.sqlite`` for the recorded rail values, and ``debug.log``
-for the attempted output-off. See :doc:`/api/dmm` and :doc:`/api/psu`. An optional verifier cannot make a failed
-measurement optional. The generic DMM has one channel unless configured
-otherwise; a channel-count setting does not create a physical scanner.
+for the attempted output-off. See :doc:`/api/dmm` and :doc:`/api/psu`.
+Optional measurement and verification rules are in the
+`core evidence guide <https://tps01.github.io/colosseum-core/guides/measurements_verifications.html>`__.
+The generic DMM has one channel unless configured otherwise; a channel-count
+setting does not create a physical scanner.
 
 For the live example below, wire PSU output 1 to the DMM's voltage input with
 the correct polarity. Confirm the DUT can tolerate the voltage/current limits.
@@ -285,7 +296,7 @@ backend restrictions, and :ref:`serial-ports` for line/block serial I/O.
 
 For a known two-switch Mini-Circuits unit whose ``SWPORT?`` reports both A and
 B states, this recipe selects A=1/B=0 and compares normalized readback (install
-shared for the text comparison)::
+the Shared plugin for the text comparison)::
 
    col.equipment.rfswitch.set_path(rfswitch_id=1, path="A=1;B=0", wait_settle_s=0.05)
    col.equipment.rfswitch.measure_path(rfswitch_id=1, key="rf_route")
@@ -300,4 +311,10 @@ For a relay with a supported channel 1, energize, read back and restore it::
    finally:
        col.equipment.relay.set_relay(relay_id=1, channel=1, enabled=False)
 
-See :doc:`/api/dmm` for fixed-configuration reads, :doc:`/api/pwrmeter` for sensor calibration and fetch, :doc:`/api/oscope` for capture and external triggering, :doc:`/api/gnss` for GNSS freshness, and :doc:`/api/autoconfig` for discovery.
+See also:
+
+* :doc:`/api/dmm` — fixed-configuration reads
+* :doc:`/api/pwrmeter` — sensor calibration and fetch
+* :doc:`/api/oscope` — capture and external triggering
+* :doc:`/api/gnss` — GNSS freshness
+* :doc:`/api/autoconfig` — discovery

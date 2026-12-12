@@ -228,7 +228,7 @@ def set_coupling(*, freqcounter_id: EquipmentId, coupling: str, channel: int = 1
 
     :param freqcounter_id: Configured ``equipment.freqcounter`` ID.
 
-    :param coupling: Coupling mode.
+    :param coupling: ``ac`` or ``dc`` (case-insensitive).
 
     :param channel: Input channel index (1-based).
     """
@@ -308,7 +308,7 @@ def set_function(*, freqcounter_id: EquipmentId, function: str, channel: int = 1
     """Configure counter function and input before acquisition.
 
     :param freqcounter_id: Configured equipment.freqcounter ID; broadcast commands also accept "all".
-    :param function: Counter function: FREQ, PER, TINT, RTIM, DCYC, or TOT.
+    :param function: ``FREQ``, ``PER``, ``TINT``, ``RTIM``, ``DCYC``, or ``TOT``.
     :param channel: Physical input channel (1-based); availability depends on the model.
     """
     get_cached_instrument("freqcounter", require_int_id(freqcounter_id, kind="freqcounter")).set_function(function, channel=channel)

@@ -301,7 +301,8 @@ def pulse_source(*, vsg_id: EquipmentId, source: str) -> None:
 
     :param vsg_id: Configured ``equipment.vsg`` ID.
 
-    :param source: Pulse source string accepted by the configured model.
+    :param source: ``PULSE``, ``SQUARE``, ``EXT1``, or ``EXT2``. Models may accept only a
+        subset (for example some Keysight units omit ``EXT2`` / ``SQUARE``).
     """
     _logger.info("Setting pulse source on VSG %s to %s", vsg_id, source)
     get_cached_instrument("vsg", require_int_id(vsg_id, kind="vsg")).pulse_source(source)
@@ -401,7 +402,8 @@ def set_arb_trigger_source(*, vsg_id: EquipmentId, source: str) -> None:
 
     :param vsg_id: Configured ``equipment.vsg`` ID.
 
-    :param source: Trigger source string accepted by the configured model.
+    :param source: ARB trigger source. Common tokens are ``BUS``, ``EXT``, and ``KEY``; Rigol
+        also accepts ``AUTO``. Exact support depends on the model.
     """
     _logger.info("Setting arb trigger source on VSG %s to %s", vsg_id, source)
     get_cached_instrument("vsg", require_int_id(vsg_id, kind="vsg")).set_arb_trigger_source(source)
@@ -624,7 +626,7 @@ def set_ref_source(*, vsg_id: EquipmentId, source: str) -> None:
 
     :param vsg_id: Configured ``equipment.vsg`` ID.
 
-    :param source: Reference source string accepted by the configured model.
+    :param source: Reference oscillator source: typically ``INT`` or ``EXT``.
     """
     _logger.info("Setting reference source on VSG %s to %s", vsg_id, source)
     get_cached_instrument("vsg", require_int_id(vsg_id, kind="vsg")).set_ref_source(source)

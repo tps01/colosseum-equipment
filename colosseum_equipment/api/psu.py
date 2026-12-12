@@ -344,8 +344,8 @@ def set_tracking_mode(*, psu_id: EquipmentId, mode: str, channel: int = 1) -> No
     """Set series/parallel tracking mode (best-effort SCPI).
 
     :param psu_id: Configured ``equipment.psu`` ID.
-    :param mode: Tracking token. Generic SCPI accepts ON, OFF, TRACK, or IND; vendor semantics
-        and support depend on the supply.
+    :param mode: Tracking token. Generic SCPI accepts ``ON``, ``OFF``, ``TRACK``, or ``IND``;
+        vendor semantics and support depend on the supply.
     :param channel: Physical channel (1-based); availability depends on the model.
     """
     _logger.info("Setting tracking mode on PSU %s channel %s to %s", psu_id, channel, mode)
