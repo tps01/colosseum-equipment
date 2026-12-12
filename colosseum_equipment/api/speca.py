@@ -654,7 +654,8 @@ def set_detector(*, speca_id: EquipmentId, detector: str) -> None:
 
     :param speca_id: Configured ``equipment.speca`` ID.
 
-    :param detector: Detector mode string accepted by the configured model.
+    :param detector: Detector mode SCPI token for the configured model (for example ``APEak``,
+        ``POSitive``, ``NEGative``, ``SAMPle``, ``AVERage``, or ``NORMal``).
     """
     _logger.info("Setting detector on SpecA %s to %s", speca_id, detector)
     get_cached_instrument("speca", require_int_id(speca_id, kind="speca")).set_detector(detector)
@@ -810,7 +811,8 @@ def set_trace_mode(*, speca_id: EquipmentId, trace: int, mode: str) -> None:
 
     :param trace: Trace number (1-based).
 
-    :param mode: Trace mode string accepted by the configured model.
+    :param mode: Trace mode for the configured model. Common tokens are ``WRIT``, ``MAXH``,
+        ``MINH``, ``VIEW``, ``BLAN``, and ``AVER``; exact support varies by driver.
     """
     _logger.info("Setting SpecA %s trace %s mode to %s", speca_id, trace, mode)
     get_cached_instrument("speca", require_int_id(speca_id, kind="speca")).set_trace_mode(trace, mode)
@@ -836,7 +838,8 @@ def set_trigger_source(*, speca_id: EquipmentId, source: str) -> None:
 
     :param speca_id: Configured ``equipment.speca`` ID.
 
-    :param source: Trigger source string accepted by the configured model.
+    :param source: Trigger source for the configured model. Common tokens are ``IMM``, ``VID``,
+        ``LINE``, ``EXT``, ``RFB``, and ``TV``; exact support varies by driver.
     """
     _logger.info("Setting trigger source on SpecA %s to %s", speca_id, source)
     get_cached_instrument("speca", require_int_id(speca_id, kind="speca")).set_trigger_source(source)

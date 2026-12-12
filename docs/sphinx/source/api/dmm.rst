@@ -13,7 +13,8 @@ Configure and initiate explicitly (``keysight-edu34450a``)::
    col.equipment.dmm.fetch(dmm_id=1, channel=1, key="fixed_dc")
 
 ``fetch`` has its own measurement command identity; ``verify_voltage`` looks up
-``measure_voltage`` evidence, not arbitrary fetch rows. Install shared and use
+``measure_voltage`` evidence, not arbitrary fetch rows. Install the Shared
+plugin and use
 ``col.shared.verify.verify_field(key="fixed_dc", expected_val=3.3, tolerance=0.1)``
 for a generic fetch comparison. AC volts/current and four-wire resistance use
 their matching ``measure_*`` methods; do not reuse DC voltage acceptance limits

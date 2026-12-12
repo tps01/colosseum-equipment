@@ -632,7 +632,8 @@ def set_message_profile(*, gnss_id: EquipmentId, messages: str = "default") -> N
     """Enable a named message profile (``default`` / ``nmea`` / ``field`` / ``sat`` / ``all``).
 
     :param gnss_id: Integer ID from the configured equipment.gnss row.
-    :param messages: Profile name. Default ``default`` is the light fix/DOP/sky baseline.
+    :param messages: ``default``, ``nmea``, ``field``, ``sat``, or ``all``.
+        Default ``default`` is the light fix/DOP/sky baseline.
     """
     _logger.info("Setting message profile on GNSS %s to %s", gnss_id, messages)
     get_cached_instrument("gnss", require_int_id(gnss_id, kind="gnss")).set_message_profile(messages)
@@ -646,8 +647,8 @@ def set_message_rate(*, gnss_id: EquipmentId, message: str, rate_hz: float) -> N
     ``rate_hz=0`` disables. Examples: ``NAV-SAT``, ``BESTPOSB``, ``PVTGeodetic``.
 
     :param gnss_id: Configured ``equipment.gnss`` ID.
-    :param message: Receiver message name, such as NAV-SAT, BESTPOSB, or PVTGeodetic; supported
-        names depend on the receiver.
+    :param message: Vendor receiver message name for the configured model (for example
+        ``NAV-SAT``, ``BESTPOSB``, or ``PVTGeodetic``).
     :param rate_hz: Message frequency in hertz; zero disables the message. Supported rates
         depend on the receiver.
     """
@@ -712,7 +713,9 @@ def verify_field_avg(
     """Verify the mean of ``field`` over multi-row logging evidence for ``message``.
 
     :param key: Logging measurement key that owns the multi-row evidence.
-    :param message: Logical message alias (for example ``pvt`` or ``sat``).
+    :param message: Logical id ``gnss_pvt``, ``gnss_dop``, ``gnss_status``, ``gnss_posecef``,
+        ``gnss_time``, ``gnss_clock``, ``gnss_sat``, ``gnss_measx``, or ``gnss_rawx``, or a
+        vendor alias that resolves to one of those (for example ``NAV-PVT``, ``BESTPOSB``).
     :param field: Numeric field name within each evidence row.
     :param expected_val: Optional expected mean; used with ``tolerance``.
     :param tolerance: Absolute tolerance around ``expected_val``.
@@ -767,7 +770,9 @@ def verify_field_avg_delta(
 
     :param key_a: Logging key for the baseline (A) capture.
     :param key_b: Logging key for the comparison (B) capture.
-    :param message: Logical message alias (for example ``pvt`` or ``sat``).
+    :param message: Logical id ``gnss_pvt``, ``gnss_dop``, ``gnss_status``, ``gnss_posecef``,
+        ``gnss_time``, ``gnss_clock``, ``gnss_sat``, ``gnss_measx``, or ``gnss_rawx``, or a
+        vendor alias that resolves to one of those (for example ``NAV-PVT``, ``BESTPOSB``).
     :param field: Numeric field name within each evidence row.
     :param expected_val: Optional expected delta; used with ``tolerance``.
     :param tolerance: Absolute tolerance around ``expected_val``.
@@ -822,7 +827,9 @@ def verify_field_equal_percent(
     """Verify the percentage of rows where ``field`` equals ``expected_val``.
 
     :param key: Logging measurement key that owns the multi-row evidence.
-    :param message: Logical message alias (for example ``pvt`` or ``status``).
+    :param message: Logical id ``gnss_pvt``, ``gnss_dop``, ``gnss_status``, ``gnss_posecef``,
+        ``gnss_time``, ``gnss_clock``, ``gnss_sat``, ``gnss_measx``, or ``gnss_rawx``, or a
+        vendor alias that resolves to one of those (for example ``NAV-STATUS``, ``RXSTATUSB``).
     :param field: Numeric field name within each evidence row.
     :param expected_val: Target field value counted as a match.
     :param tolerance: Absolute tolerance when matching ``expected_val``.
@@ -933,7 +940,8 @@ def verify_sat_avg_delta(
 
     :param key_a: Logging key for the baseline (A) capture.
     :param key_b: Logging key for the comparison (B) capture.
-    :param message: Logical message alias that carries satellite lists.
+    :param message: Satellite-list logical id or alias, typically ``gnss_sat`` (also
+        ``NAV-SAT``, ``SATVIS2B``, ``TRACKSTATB``, and other sat aliases).
     :param gnss_id: Optional constellation filter; ``None`` counts all SVs.
     :param as_percent: When ``True``, express the delta as a percent of avg(A).
     :param expected_val: Optional expected delta; used with ``tolerance``.
@@ -1000,7 +1008,8 @@ def verify_sat_diff(
 
     :param key_a: Logging key for the baseline (A) capture.
     :param key_b: Logging key for the comparison (B) capture.
-    :param message: Logical message alias that carries satellite lists.
+    :param message: Satellite-list logical id or alias, typically ``gnss_sat`` (also
+        ``NAV-SAT``, ``SATVIS2B``, ``TRACKSTATB``, and other sat aliases).
     :param gnss_id: Optional constellation filter; ``None`` counts all SVs.
     :param as_percent: When ``True``, express the max delta as a percent of A.
     :param expected_val: Optional expected delta; used with ``tolerance``.

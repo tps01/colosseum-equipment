@@ -57,15 +57,9 @@ API_FUNCTIONS: tuple[tuple[str, str, str], ...] = (
     ),
 )
 GUIDES: tuple[str, ...] = (
-    "docs/sphinx/source/guides/documentation-history.rst",
-    "docs/sphinx/source/guides/jtag.rst",
-    "docs/sphinx/source/guides/digilent-ad3.rst",
     "docs/sphinx/source/guides/api_conventions.rst",
     "docs/sphinx/source/guides/getting_started.rst",
-    "docs/sphinx/source/guides/transports_support.rst",
     "docs/sphinx/source/guides/rf_equipment.rst",
-    "docs/sphinx/source/guides/io_digital.rst",
-    "docs/sphinx/source/guides/serial_ports.rst",
     "docs/sphinx/source/guides/instrument_workflows.rst",
     "docs/equipment/masks.md",
     "docs/equipment/driver-documentation-requests.md",
@@ -247,7 +241,12 @@ def _write_index(
         ("Getting started", ["guides/getting_started"]),
         ("API reference", api_docs + ["guides/api_conventions"]),
         ("Config reference", config_names),
-        ("Workflows", ["guides/instrument_workflows", "guides/rf_equipment", "guides/masks"]),
+        ("Workflows", [
+            "guides/instrument_workflows",
+            "guides/rf_equipment",
+            "guides/masks",
+            "api/serial",
+        ]),
         ("Development", ["guides/driver-documentation-requests"]),
     )
     for caption, names in sections:
