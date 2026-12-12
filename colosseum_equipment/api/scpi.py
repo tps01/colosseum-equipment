@@ -237,7 +237,9 @@ wait_to_continue = _make_common_api(
 def for_instrument(kind: str, equipment_id: int) -> SCPIHelper:
     """Return a SCPI helper for one configured instrument.
 
-    :param kind: Registered equipment kind, such as psu or dmm.
+    :param kind: Registered equipment kind: ``asg``, ``attn``, ``dmm``, ``eload``,
+        ``freqcounter``, ``gnss``, ``oscope``, ``phasenoiseanalyzer``, ``psu``, ``pwrmeter``,
+        ``relay``, ``rfswitch``, ``rtsa``, ``serial``, ``speca``, ``vna``, or ``vsg``.
     :param equipment_id: Integer ID from that kind's configuration section.
     :returns: SCPIHelper using the cached transport; helper calls are not decorated evidence APIs.
     :raises EquipmentConnectionError: The transport could not be opened.

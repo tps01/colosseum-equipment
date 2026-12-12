@@ -30,8 +30,10 @@ Example workflows
 * Multi-VSG IQ matrix from ``parameters.toml``: ``examples/test_vsg_waveform_matrix.py``
 * Offline trace plot: ``python examples/plot_trace.py outputs/<run>/traces/carrier.csv``
 
-Offline CI without hardware uses ``examples/configs/config.rf.visa-sim.toml`` and ``pytest -m visa_sim``.
+Offline smoke without hardware uses ``examples/configs/config.rf.visa-sim.toml``.
 Hardware template: ``examples/configs/config.rf.hardware.toml.example``.
+Contributor visa-sim pytest markers are documented with the package's
+development and fixture notes.
 
 Trace and capture artifacts
 ---------------------------

@@ -233,7 +233,7 @@ def set_mode(*, eload_id: EquipmentId, mode: str, channel: int = 1) -> None:
     """Set operating mode (CC, CV, CP, or CR per model).
 
     :param eload_id: Configured ``equipment.eload`` ID.
-    :param mode: Load mode token: CC, CV, CP, or CR, subject to the selected driver's
+    :param mode: ``CC``, ``CV``, ``CP``, or ``CR``, subject to the selected driver's
         capabilities.
     :param channel: Physical channel, numbered from 1. Defaults to 1; valid channels depend on
         the configured model and fitted modules.
@@ -373,8 +373,8 @@ def set_transient_mode(*, eload_id: EquipmentId, mode: str, channel: int = 1) ->
     """Set transient generator mode.
 
     :param eload_id: Configured ``equipment.eload`` ID.
-    :param mode: Model-specific transient mode token; consult the load's command set before
-        enabling transients.
+    :param mode: Transient mode SCPI token for the load (sent as ``TRAN:MODE``). Common
+        Keysight/Agilent values include ``CONT`` and ``PULS``; consult the model manual.
     :param channel: Physical channel, numbered from 1. Defaults to 1; valid channels depend on
         the configured model and fitted modules.
     """

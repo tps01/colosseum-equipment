@@ -53,11 +53,11 @@ def configure_trigger(
 
     :param vna_id: Configured ``equipment.vna`` ID.
 
-    :param source: Trigger source (default ``IMM``).
+    :param source: Trigger source SCPI token (default ``IMM``; ``EXT`` and others depend on the analyzer).
 
     :param continuous: ``True`` for continuous sweep, ``False`` for single sweep.
 
-    :param edge: Trigger edge (for example ``POS``, ``NEG``).
+    :param edge: Trigger edge: ``POS`` or ``NEG``.
 
     :param delay_s: Trigger delay in seconds.
 
@@ -169,9 +169,9 @@ def measure_s_parameter(
 
     :param trace: Trace number.
 
-    :param parameter: S-parameter name (for example ``S21``).
+    :param parameter: ``S11``, ``S21``, ``S12``, or ``S22``.
 
-    :param format: Display format (for example ``MLOG``).
+    :param format: ``MLOG``, ``MLIN``, ``PHAS``, ``REAL``, or ``IMAG``.
 
     :param key: Unique measurement key within domain ``equipment``.
 
@@ -195,7 +195,7 @@ def perform_ecal(*, vna_id: int, ports: str) -> None:
 
     :param vna_id: Configured ``equipment.vna`` ID.
 
-    :param ports: Port pair for calibration (for example ``1:4``).
+    :param ports: Port pair as ``A:B`` (for example ``1:2`` or ``1:4``).
     """
     _logger.info("Running ecal on VNA %s ports %s", vna_id, ports)
     get_cached_instrument("vna", require_int_id(vna_id, kind="vna")).perform_ecal(ports)
@@ -231,7 +231,8 @@ def save_trace_data(
 
     :param file_format: Export format; only ``csv`` is supported for a single trace.
 
-    :param parameter: S-parameter name used in artifact evidence (default ``S11``).
+    :param parameter: S-parameter recorded in artifact evidence: ``S11``, ``S21``, ``S12``,
+        or ``S22`` (default ``S11``).
     """
     _logger.info("Saving trace data from VNA %s to %s", vna_id, path)
     get_cached_instrument("vna", require_int_id(vna_id, kind="vna")).save_trace_data(
@@ -387,7 +388,9 @@ def set_trace_hold(*, vna_id: EquipmentId, trace: int, mode: str) -> None:
 
     :param trace: Trace number.
 
-    :param mode: Hold mode (for example ``MAXH``, ``MINH``, ``WRIT``, ``HOLD``).
+    :param mode: Hold mode. ENA models accept ``OFF``, ``MAX`` (or ``MAXIMUM``), and ``MIN``
+        (or ``MINIMUM``). Other drivers pass the token through as SCPI (for example ``MAXH``,
+        ``MINH``, ``WRIT``, or ``HOLD``).
     """
     _logger.info("Setting VNA %s trace %s hold to %s", vna_id, trace, mode)
     get_cached_instrument("vna", require_int_id(vna_id, kind="vna")).set_trace_hold(trace, mode)
@@ -402,9 +405,9 @@ def set_trace_parameters(*, vna_id: EquipmentId, trace: int, parameter: str, for
 
     :param trace: Trace number.
 
-    :param parameter: S-parameter name (for example ``S11``).
+    :param parameter: ``S11``, ``S21``, ``S12``, or ``S22``.
 
-    :param format: Display format (for example ``MLOG``).
+    :param format: ``MLOG``, ``MLIN``, ``PHAS``, ``REAL``, or ``IMAG``.
     """
     _logger.info("Setting VNA %s trace %s to %s %s", vna_id, trace, parameter, format)
     get_cached_instrument("vna", require_int_id(vna_id, kind="vna")).set_trace_parameters(trace, parameter, format)

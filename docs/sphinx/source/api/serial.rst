@@ -40,4 +40,4 @@ Line and block I/O
 
    col.equipment.serial.write(serial_id=1, data="AT", append_newline="\r\n")
    col.equipment.serial.read_until(serial_id=1, terminator="OK", key="boot", strip_ansi=True)
-   col.shared.regex.verify_match(key="boot", pattern=r"OK")
+   col.shared.regex.verify_match(key="boot", pattern=r"OK")  # requires Shared installed

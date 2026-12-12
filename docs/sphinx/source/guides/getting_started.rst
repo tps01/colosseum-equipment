@@ -48,7 +48,8 @@ Save **my_rail.py** beside the config file::
        finally:
            col.equipment.psu.set_output(psu_id=1, enabled=False)
 
-Many benches also verify with ``col.shared.*`` (install ``colosseum-shared``).
+Many benches also verify with ``col.shared.*``. Install ``colosseum-shared``
+beside core; that plugin records and checks values and has no instrument I/O.
 Copy-out stubs that already wire PSU/DMM live in the
 `colosseum-library <https://github.com/tps01/colosseum-library>`__ catalog
 (for example ``power/rail_voltage/``).

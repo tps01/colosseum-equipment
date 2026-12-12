@@ -330,7 +330,7 @@ def set_waveform(*, asg_id: EquipmentId, waveform: str, channel: int = 1) -> Non
 
     :param asg_id: Configured ``equipment.asg`` ID.
 
-    :param waveform: Waveform name.
+    :param waveform: ``sine``, ``square``, ``ramp``, ``pulse``, ``noise``, or ``arb``.
 
     :param channel: Source channel index (1-based).
     """

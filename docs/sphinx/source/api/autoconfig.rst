@@ -11,8 +11,8 @@ Driver selection
 3. A failed/unknown identity, wrong-kind match, or unregistered identified
    model falls back to the kind's generic driver. Serial, GNSS, and relay kinds
    skip identity probing; sim and HTTP transports also use generic when no
-   explicit model is configured.
-   It is not proof that every generic command works on the instrument.
+   explicit model is configured. The generic driver is not proof that every
+   generic command works on the instrument.
 
 Connection/open failures can still raise; identity query failures are logged
 and use generic. Fallback is not a replacement

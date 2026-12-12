@@ -220,10 +220,10 @@ def measure_bw(
     :param smoothing_order: Moving-average half-window, default zero.
     :param trace: Live spectrum trace, default 1.
     :param trace_path: Prior run-relative CSV; bypasses all hardware access.
-    :param method: FWHM, occupied_power, or half_prominence (lowercase names).
+    :param method: ``fwhm``, ``occupied_power``, or ``half_prominence``.
     :param occupied_power_pct: Enclosed power percentage, default 99 for occupied_power.
     :param save_plot: Save an annotated plot of the analyzed data, marking both edges.
-    :param ref_pwr_meas_method: max, mean, or median reference for threshold analysis.
+    :param ref_pwr_meas_method: ``max``, ``mean``, or ``median`` reference for threshold analysis.
     """
     _logger.info("Measuring bandwidth on RTSA %s", rtsa_id)
     left, right = _band_edges(
@@ -257,10 +257,10 @@ def measure_center_frequency_hz(
     :param smoothing_order: Moving-average half-window, default zero.
     :param trace: Live spectrum trace, default 1.
     :param trace_path: Prior run-relative CSV; bypasses all hardware access.
-    :param method: FWHM, occupied_power, or half_prominence (lowercase names).
+    :param method: ``fwhm``, ``occupied_power``, or ``half_prominence``.
     :param occupied_power_pct: Enclosed power percentage, default 99 for occupied_power.
     :param save_plot: Save an annotated plot of the analyzed data, marking the center on the source trace.
-    :param ref_pwr_meas_method: max, mean, or median reference for threshold analysis.
+    :param ref_pwr_meas_method: ``max``, ``mean``, or ``median`` reference for threshold analysis.
     """
     _logger.info("Measuring center frequency on RTSA %s", rtsa_id)
     left, right = _band_edges(
@@ -597,7 +597,8 @@ def set_trigger_source(*, rtsa_id: EquipmentId, source: str) -> None:
 
     :param rtsa_id: Configured ``equipment.rtsa`` ID.
 
-    :param source: Trigger source identifier accepted by the instrument SCPI driver.
+    :param source: ``INPut``, ``EXTFront``, ``EXTRear``, ``EXTGated``, or ``LINe`` when the
+        driver supports that token.
     """
     _logger.info("Setting trigger source on RTSA %s to %s", rtsa_id, source)
     get_cached_instrument("rtsa", require_int_id(rtsa_id, kind="rtsa")).set_trigger_source(source)

@@ -62,3 +62,8 @@ Numeric inputs continue to use the argument’s documented base unit.
 Limits for built-in Equipment verifiers accept the documented
 measurement unit, such as ``tolerance="10 mV"``. Prefixes are
 case-sensitive. Signal-generator power in dBm uses its own unit.
+
+Frequency and resistance strings share the same rules as core's unit inputs:
+``"10e3kHz"`` and ``"10 MHz"`` both pass 10,000,000 Hz; uppercase ``R`` can
+stand in for ohms (``"47R"``, ``"2 kR"``). Duration strings use lowercase units;
+the symbol ``m`` in a duration means **minutes**, not meters or milli.
