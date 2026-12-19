@@ -9,6 +9,7 @@ from uuid import uuid4
 from colosseum_equipment._paths import resolve_artifact_path
 from colosseum_equipment.evidence import record_artifact
 from colosseum_equipment.exceptions import EquipmentCapabilityError, EquipmentResponseError
+from colosseum_equipment.instruments._base import ScpiInstrumentMixin
 from colosseum_equipment.instruments._capabilities import unsupported
 from colosseum_equipment.instruments.registry import best_effort_commands, instrument_model
 from colosseum_equipment.instruments.speca.bandwidth import BandwidthMethod, RefPowerMethod, bandwidth_edges_hz
@@ -32,7 +33,7 @@ _TRACE_MODE_ALIASES = {
 
 @instrument_model("speca", "generic", extra_optional=("center_freq", "span", "rbw", "window"))
 @best_effort_commands
-class GenericSpecA:
+class GenericSpecA(ScpiInstrumentMixin):
     """Generic SCPI spectrum analyzer (vendor models extend).
 
     Acquisition contract (best-effort SCPI dialect):
@@ -608,6 +609,3 @@ class GenericSpecA:
             value={"bytes": len(payload), "sweep_id": self._sweep_id},
         )
         return artifact_path
-
-    def close(self) -> None:
-        self._scpi._transport.close()

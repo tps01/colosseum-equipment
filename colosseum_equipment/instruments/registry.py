@@ -88,11 +88,6 @@ def register(kind: str, model: str, builder: InstrumentBuilder) -> None:
     _builders[kind][model.lower()] = builder
 
 
-def register_aliases(kind: str, models: tuple[str, ...], builder: InstrumentBuilder) -> None:
-    for model in models:
-        register(kind, model, builder)
-
-
 def instrument_model(
     kind: str,
     model: str,

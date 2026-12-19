@@ -6,7 +6,7 @@ from colosseum_equipment.instruments._base import ScpiInstrumentMixin
 from colosseum_equipment.instruments._capabilities import unsupported
 from colosseum_equipment.instruments.registry import best_effort_commands, instrument_model
 from colosseum_equipment.instruments.vsg.waveform_upload import upload_waveform_file
-from colosseum_equipment.protocols.scpi import SCPIHelper, wait_opc
+from colosseum_equipment.protocols.scpi import SCPIHelper
 
 if TYPE_CHECKING:
     from colosseum_equipment.transports.base import Transport
@@ -72,10 +72,10 @@ class GenericVSG(ScpiInstrumentMixin):
 
     def preset(self) -> None:
         self._scpi.write("*RST")
-        wait_opc(self._scpi)
+        self._scpi.wait_opc()
 
     def wait_complete(self) -> None:
-        wait_opc(self._scpi)
+        self._scpi.wait_opc()
 
     def set_alc(self, enabled: bool) -> None:
         self._scpi.write("POW:ALC ON" if enabled else "POW:ALC OFF")
@@ -110,11 +110,11 @@ class GenericVSG(ScpiInstrumentMixin):
 
     def delete_waveform(self, remote_name: str) -> None:
         self._scpi.write(f'MMEM:DEL "{remote_name}"')
-        wait_opc(self._scpi)
+        self._scpi.wait_opc()
 
     def delete_all_waveforms(self) -> None:
         self._scpi.write("MMEM:DEL:WFM1")
-        wait_opc(self._scpi)
+        self._scpi.wait_opc()
 
     def set_multicarrier(self, _num_tones: int, _spacing_hz: float) -> None:
         unsupported(self._model, "set_multicarrier")

@@ -5,8 +5,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
-    from logging import Logger
-
     from .discovery import AutoconfigAssignment, AutoconfigResult, AutoconfigSkip
     from .network_filter import BlockedSubnet
 
@@ -101,7 +99,3 @@ def log_summary(logger: AutoconfigProgress | None, result: AutoconfigResult) -> 
         len(result.skipped),
         result.scanned_count,
     )
-
-
-def as_progress(logger: Logger | None) -> AutoconfigProgress | None:
-    return logger

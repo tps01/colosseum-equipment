@@ -9,15 +9,14 @@ from colosseum_equipment.instruments.dmm.generic import GenericDMM
 from colosseum_equipment.instruments.registry import _confirmed_generic_commands
 
 
-@_confirmed_generic_commands("get_function", "fetch")
+@_confirmed_generic_commands(
+    "get_function",
+    "fetch",
+    "measure_voltage",
+    "measure_voltage_dc",
+    "measure_current",
+    "measure_current_dc",
+    "measure_resistance",
+)
 class KeithleyDmm6500Family(GenericDMM):
     """DMM6500 overrides; the catalog class keeps the registered slug."""
-
-    def measure_voltage(self, channel: int = 1) -> float:
-        return self._measure("VOLT:DC", channel)
-
-    def measure_current(self, channel: int = 1) -> float:
-        return self._measure("CURR:DC", channel)
-
-    def measure_resistance(self, channel: int = 1) -> float:
-        return self._measure("RES", channel)
