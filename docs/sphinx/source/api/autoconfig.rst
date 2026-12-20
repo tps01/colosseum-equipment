@@ -94,12 +94,9 @@ Representative capability matrix
 
 See the
 `inventory implementation and qualification table <https://github.com/tps01/colosseum-equipment/blob/develop/docs/equipment/inventory-rollout.md>`__
-for model coverage. The inventory expansion pass reports synthetic
-command-level tests; CI does not gate physical qualification, and formal
-hardware-qualified rows are still empty in that table even when some lab
-validation of older drivers exists elsewhere. Scope capture, IQ export,
-triggering, and analyzer applications need per-operation checks; an installed
-option or matching model name does not establish those capabilities.
+for model coverage. Scope capture, IQ export, triggering, and analyzer
+applications need per-operation checks; an installed option or matching model
+name does not establish those capabilities.
 
 Autoconfig
 ----------
@@ -116,6 +113,5 @@ not discovered. When a config is already loaded, discovery replaces the
 ``equipment`` table only; other tables (messaging, ``io``, metadata) stay.
 To review a reusable
 file, pass ``export_path="config.toml"`` and inspect model, resource/port, and
-assigned IDs before writing acceptance tests. Do not run discovery in offline
-documentation checks. An explicit config gives stable IDs across benches and
-avoids accidentally selecting a different device.
+assigned IDs before writing acceptance tests. An explicit config gives stable
+IDs across benches and avoids accidentally selecting a different device.

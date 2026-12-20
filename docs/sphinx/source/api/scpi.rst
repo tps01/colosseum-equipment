@@ -69,9 +69,7 @@ Host prerequisites (not shipped in the wheel):
 1. Install linux-gpib kernel and userspace; configure ``/etc/gpib.conf`` and run
    ``gpib_config`` so ``/dev/gpib0`` exists.
 2. Membership in the ``gpib`` group (or equivalent udev rules).
-3. Python ``gpib`` bindings from that linux-gpib install (what pyvisa-py loads).
-   Do not rely on PyPI ``gpib-ctypes`` in this package (GPL-2.0; not allowlisted).
-4. Confirm with ``pyvisa-info`` that the ``@py`` backend reports GPIB available.
+3. Python ``gpib`` bindings from that linux-gpib install (what pyvisa-py loads).4. Confirm with ``pyvisa-info`` that the ``@py`` backend reports GPIB available.
 
 ``col.equipment.autoconfig(..., gpib_scan=True)`` probes primary addresses
 ``0``–``30`` on board ``0`` when ``list_resources`` returned no ``GPIB`` names
