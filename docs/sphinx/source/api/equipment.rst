@@ -48,8 +48,8 @@ and ``rbw`` configure spectrum span and resolution bandwidth; they do not set
 IQ sample rate. ``capture_iq`` configures the requested spectrum span and IQ
 bandwidth separately and calculates record length from the actual rate. Immediate,
 external and IF-power triggers are implemented; trigger position is 1–99 percent
-through the ``position_dbm`` argument. Continuous streaming,
-DPX and peak-marker control are outside this subset.
+through the ``position_dbm`` argument. ``set_continuous_run(enabled=True)``
+raises ``EquipmentCapabilityError``.
 
 Completed IQ records are retained for export without reacquisition; configuration
 changes, aborts, failed captures and timeouts invalidate them. Short records,

@@ -20,8 +20,7 @@ Equipment 0.24 adds exact model recognition and analog waveform export for
 `tektronix-mso54b`, `tektronix-mso64b`, `keysight-mxr104b`, and
 `keysight-mxr404b`. They use the existing Tektronix and Infiniium capture
 drivers. The already registered `rohde-rtp164` also exports analog waveforms.
-These profiles cover scope acquisition and voltage CSV export. Ethernet eye
-alignment and vendor compliance applications require a separate workflow.
+These profiles cover scope acquisition and voltage CSV export.
 The new profiles were exercised with offline transport fixtures.
 
 - [Tektronix 4/5/6 Series programmer manual](https://www.tek.com/en/manual/oscilloscope/4-5-6-series-mso-programmer-manual-5-series-mso-low-profile)
@@ -44,7 +43,7 @@ directory fixes also apply to existing export paths.
 | Spectrum analyzers | `keysight-n9000a`, `keysight-n9010a`, `keysight-n9010b`, `keysight-n9020a`, `keysight-n9020b`, `keysight-n9030a`, `keysight-e4440a` | Select SA application, configure sweep and markers, single sweep, dBm trace CSV and host bandwidth calculation | Linear frequency sweeps; zero-span frequency exports are refused. Licensed measurement applications, IQ and screenshots are excluded. Compare trace points, detector, sweep mode and amplitude against the display on each model. |
 | VNA | `keysight-e5062a`, `keysight-e5071b`, `keysight-e8362b`, `keysight-n5222b`, `keysight-n5245b`, `keysight-n5247b`, `rohde-znle6` | Channel-aware sweep/averaging, trace configuration, scalar S-parameter peaks, actual-stimulus CSV | ENA bus triggering and paired formatted data are handled separately from PNA. PNA trace numbers must already exist. ZNLE owns `COL_trcN` measurement names. CSV is scalar data, not a full Touchstone matrix. ECal and S2P are refused. |
 | Handheld VNA | `keysight-n9915a`, `keysight-n9917b` | NA mode, trace setup, sweep averaging and actual-axis CSV | NA option required; global mode is changed on connection. One measurement channel. Formatted data is one value per point, unlike ENA. No CAT/SA/IQA capability is implied. |
-| RF power | `keysight-e4417a`, `keysight-n1912a`, `keysight-u8487a`, `keysight-u8488a`, `rohde-nrp18s`, `rohde-nrp33sn` | Frequency correction, averaging, fresh acquire and average fetch; zero/calibrate on the two meter bodies | Bodies explicitly route physical input to the calculation feed. Average power only, no envelope peak/gates. NRP watt values are converted to dBm. Direct NRP requires an existing SCPI-capable VISA/vendor interface, or the SN network interface; no legacy sensor DLL backend was added. |
+| RF power | `keysight-e4417a`, `keysight-n1912a`, `keysight-u8487a`, `keysight-u8488a`, `rohde-nrp18s`, `rohde-nrp33sn` | Frequency correction, averaging, fresh acquire and average fetch; zero/calibrate on the two meter bodies | Bodies explicitly route physical input to the calculation feed. Average power only, no envelope peak/gates. NRP watt values are converted to dBm. Direct NRP requires an existing SCPI-capable VISA/vendor interface, or the SN network interface. |
 | Oscilloscopes | `tektronix-tds3034b`, `tektronix-tds3032b`, `tektronix-tds2024c`, `tektronix-tds2014`, `rohde-rtb2004`, `rohde-rtm3004`, `keysight-dsaz204a`, `tektronix-dsa71254` | Native single acquisition, completion checks and voltage waveform CSV; scalar measurements on Tek/Keysight | Signed Tek bytes and Infiniium WORD samples use native scaling; R&S ASCII is already scaled. Time origin is taken from instrument data. Infiniium clears stale ADER and latches completion; R&S interrupted acquisition is rejected. No screenshots, history/segmented or digital/logic exports. R&S scalar automatic measurements are not implemented. |
 | Electronic loads | `chroma-63600-5`, `teledyne-t3el150303p` | Static CC/CV/CP/CR setup, load/input state and voltage/current/power reads | Chroma uses mainframe logical channels, high range and static L1; configure installed channel count and L1 on the instrument. Slew converts A/s to A/us. Teledyne uses `FUNC` and `SHOR`. No list/transient/parallel control. |
 | Function / clock generators | `keysight-33250a`, `srs-cg635` | 33250A standard waveforms, voltage amplitude/offset, output load, AM/burst state; CG635 frequency and global run/stop | No arbitrary-memory upload. CG635 stop holds outputs low; it does not tri-state or disconnect them. CG635 has no generic voltage-waveform controls. |
@@ -55,7 +54,7 @@ directory fixes also apply to existing export paths.
 
 | Family | Verified SCPI subset | Setup and limits |
 | --- | --- | --- |
-| Keysight Truevolt 34460A/61A/65A/70A | Function-qualified range, autorange, integration and autozero where available, trigger and scalar fetch | Configure and initiate explicitly. Set one sample and one trigger for scalar fetch. Model-dependent digitizing and buffered retrieval are outside this subset. [Keysight Truevolt guide](https://www.keysight.com/co/en/assets/9018-03876/service-manuals/9018-03876.pdf) |
+| Keysight Truevolt 34460A/61A/65A/70A | Function-qualified range, autorange, integration and autozero where available, trigger and scalar fetch | Configure and initiate explicitly. Set one sample and one trigger for scalar fetch. [Keysight Truevolt guide](https://www.keysight.com/co/en/assets/9018-03876/service-manuals/9018-03876.pdf) |
 | Rigol DL3021/3021A/3031/3031A | Static CC/CV/CP/CR setpoints, input control and state, direct voltage/current/power | Select fixed regulation (`SOUR:FUNC:MODE FIX`) explicitly before static setup. [Rigol DL3000 programming guide](https://rigoltechnologies.com/product/dl3000/) |
 | Siglent SDL1020X/1020X-E/1030X/1030X-E | Static CC/CV/CP/CR setpoints, input control and state, direct voltage/current/power, existing LED selection and short control | Select static operation at the instrument before the test. [Siglent SDL1000X programming guide](https://siglentna.com/wp-content/uploads/dlm_uploads/2023/10/SDL1000X_programming_guide_E02B.pdf) |
 
@@ -102,12 +101,6 @@ triggering and completes a new acquisition;
 explicitly when average-processing setup is required. For Spike IQ, call `acquire`, then
 `save_IQ_data`. Spectrum/VNA trace exports fetch existing data; request a sweep explicitly. Phase-noise trace
 export and spot reads fetch the captured trace without starting another sweep.
-
-## Remaining category work
-
-Later passes added conventional bench instruments. Unresolved model identities,
-host-controlled sensors, SDK interfaces and deeper acquisition workflows remain
-outside the original rollout.
 
 The new ML2495A profile reads the current CW result and does not implement fresh
 `acquire`. New native Tek RSA exports fetch a completed capture, without rearming.

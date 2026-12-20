@@ -1,8 +1,7 @@
 # Trace / waveform masks
 
 Shared **bounding-box** masks for SpecA (frequency vs dBm) and oscilloscope
-(time vs volts) workflows. Eye-diagram polygons and live instrument DPX overlays
-are out of scope for v1.
+(time vs volts) workflows.
 
 ## Roles
 
@@ -126,5 +125,4 @@ python tools/mask_editor.py --domain frequency --template freq_spur_floor --path
 
 Use `--import-path` to edit an existing JSON mask. Cancel exits without saving
 (exit code 1). The equipment wheel retains the schema and built-in templates;
-install it in the tool's Python environment. `col.equipment.tools.create_mask`
-and the equipment editor imports have been removed.
+install it in the tool's Python environment.

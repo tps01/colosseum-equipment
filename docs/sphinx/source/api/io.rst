@@ -148,13 +148,9 @@ access requires the bench's separately installed vendor runtime, as with NI:
   stdcall exports with explicit argument types. Install/qualify matching
   firmware on the bench; this plugin never upgrades firmware.
 
-No SDK package, vendor source, or vendor binary is copied into this repository,
-added to pip dependencies, or included in its wheel. Total Phase's SDK license
-is proprietary, outside ``RULES.md``'s dependency allowlist; it is not treated
-as an approved redistributable dependency. Operators obtain external runtimes
-from the vendor under their terms. Redistributing SDKs or adding SDK packages
-would require a separate license review. USB2ANY SDK redistribution has not
-been approved either.
+No vendor SDK package, source, or binary is included in the wheel or installed
+as a pip dependency. Operators obtain external runtimes from the vendor under
+the vendor's terms.
 
 References: `Aardvark manual <https://www.totalphase.com/support/articles/200468316-aardvark-i2c-spi-host-adapter-user-manual/>`_,
 `Cheetah manual <https://www.totalphase.com/support/articles/200472636-cheetah-spi-host-adapter-user-manual/>`_,
