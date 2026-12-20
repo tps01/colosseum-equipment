@@ -51,7 +51,7 @@ def check_input(data: bytes) -> None:
 def main() -> None:
     import atheris
 
-    with atheris.instrument_imports():
+    with atheris.instrument_imports(include=["colosseum_equipment"]):
         import colosseum_equipment.instruments.gnss.ubx  # noqa: F401
     atheris.Setup(sys.argv, atheris.instrument_func(check_input))
     atheris.Fuzz()
