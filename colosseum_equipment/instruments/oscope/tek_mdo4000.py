@@ -32,7 +32,6 @@ from colosseum_equipment.exceptions import (
 from colosseum_equipment.instruments.oscope.generic import GenericOscope
 from colosseum_equipment.instruments.oscope._family import family_model
 from colosseum_equipment.instruments.registry import _confirmed_generic_commands
-from colosseum_equipment.protocols.scpi import wait_opc
 
 if TYPE_CHECKING:
     from colosseum_equipment.transports.base import Transport
@@ -195,7 +194,7 @@ class TekScopeBase(GenericOscope):
 
     def single_acquire(self) -> None:
         self.arm_single()
-        wait_opc(self._scpi)
+        self._scpi.wait_opc()
 
     def get_acquire_state(self) -> str:
         return self._scpi._setting_value("ACQuire:STATE?").strip()

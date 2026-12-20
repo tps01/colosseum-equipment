@@ -43,9 +43,6 @@ class Chroma63600(GenericEload):
     _channel_command = 'CHAN'
     _always_select_channel = True
 
-    def _channel_value(self, channel: int) -> str:
-        return str(channel)
-
     def __init__(self, transport: Transport, config: dict[str, Any]) -> None:
         count = int(config.get("channels") or config.get("channel_count") or 1)
         if not 1 <= count <= 10:

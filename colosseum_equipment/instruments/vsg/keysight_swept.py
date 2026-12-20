@@ -12,7 +12,6 @@ from colosseum_equipment.instruments._capabilities import supported_commands, un
 from colosseum_equipment.instruments.registry import _confirmed_generic_commands, instrument_model
 from colosseum_equipment.instruments.vsg.generic import GenericVSG
 from colosseum_equipment.instruments.vsg.waveform_upload import _waveform_name
-from colosseum_equipment.protocols.scpi import wait_opc
 
 _COMMANDS = (
     "set_frequency", "set_power", "set_output", "measure_frequency", "measure_power_dbm",
@@ -272,7 +271,7 @@ class KeysightSweptGenerator(KeysightSweepBase):
     def delete_all_waveforms(self) -> None:
         self._require("arb", "delete_all_waveforms")
         self._scpi.write("MMEM:DEL:WFM")
-        wait_opc(self._scpi)
+        self._scpi.wait_opc()
 
 
 @instrument_model("vsg", "keysight-e8257c", "keysight-e8257d")

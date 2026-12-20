@@ -6,19 +6,14 @@ Manual: Keysight 53220A/53230A User's Guide — ``MEASure:FREQuency?``, gate tim
 from __future__ import annotations
 
 from colosseum_equipment.instruments.freqcounter.generic import GenericFreqCounter
-from colosseum_equipment.instruments.registry import instrument_model
+from colosseum_equipment.instruments.registry import _confirmed_generic_commands, instrument_model
 
 
 @instrument_model("freqcounter", "keysight-53220a", "keysight-53230a")
+@_confirmed_generic_commands("measure_frequency", "measure_period")
 class Keysight53220AFreqCounter(GenericFreqCounter):
     def set_gate_time(self, seconds: float) -> None:
         self._scpi.write(f"SENSe:FREQuency:GATE:TIME {seconds}")
-
-    def measure_frequency(self, *, channel: int = 1) -> float:
-        return self._measure("FREQ", channel)
-
-    def measure_period(self, *, channel: int = 1) -> float:
-        return self._measure("PER", channel)
 
     def measure_frequency_mean_hz(self, *, channel: int = 1) -> float:
         self._select_input(channel)

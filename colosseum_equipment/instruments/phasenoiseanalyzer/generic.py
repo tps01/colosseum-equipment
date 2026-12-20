@@ -14,7 +14,7 @@ from colosseum_equipment.instruments.phasenoiseanalyzer.trace_export import (
     write_phase_noise_trace_csv,
 )
 from colosseum_equipment.instruments.registry import best_effort_commands, instrument_model
-from colosseum_equipment.protocols.scpi import SCPIHelper, wait_opc
+from colosseum_equipment.protocols.scpi import SCPIHelper
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -41,7 +41,7 @@ class GenericPhaseNoiseAnalyzer(ScpiInstrumentMixin):
 
     def preset(self) -> None:
         self._scpi.write("*RST")
-        wait_opc(self._scpi)
+        self._scpi.wait_opc()
 
     def set_carrier_frequency_hz(self, frequency_hz: float) -> None:
         self._scpi.write(f"FREQ:CENT {frequency_hz:.6f}")
@@ -58,7 +58,7 @@ class GenericPhaseNoiseAnalyzer(ScpiInstrumentMixin):
         self._scpi.write("INIT:IMM")
 
     def wait_opc(self) -> None:
-        wait_opc(self._scpi)
+        self._scpi.wait_opc()
 
     def wait_complete(self, *, timeout_s: float = 120.0) -> None:
         deadline = time.monotonic() + timeout_s

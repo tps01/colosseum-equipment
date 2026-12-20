@@ -13,14 +13,13 @@ from colosseum_equipment.instruments._capabilities import supported_commands, un
 from colosseum_equipment.instruments.registry import _confirmed_generic_commands, instrument_model
 from colosseum_equipment.instruments.vsg.generic import GenericVSG
 from colosseum_equipment.instruments.vsg.waveform_upload import _waveform_name
-from colosseum_equipment.protocols.scpi import wait_opc
 
 if TYPE_CHECKING:
     from colosseum_equipment.transports.base import Transport
 
 
 _COMMANDS = (
-    "set_frequency", "set_power", "set_output", "measure_frequency", "measure_power", "measure_power_dbm",
+    "set_frequency", "set_power", "set_output", "measure_frequency", "measure_power_dbm",
     "measure_output_state", "preset", "wait_complete", "select_waveform", "set_arb_state", "play_iq",
     "set_arb_sample_clock", "set_arb_trigger_source", "arm_arb_trigger", "set_multicarrier", "toggle_multitone",
     "upload_waveform", "delete_waveform", "set_ref_source",
@@ -68,16 +67,13 @@ class RohdeSmbv100bVsg(GenericVSG):
         self.set_arb_sample_clock(sample_clock_hz)
         self.set_arb_state(True)
         self.set_output(True)
-        wait_opc(self._scpi)
+        self._scpi.wait_opc()
 
     def measure_frequency(self) -> float:
         return self._scpi.query_float("SOUR:FREQ?")
 
-    def measure_power(self) -> float:
-        return self._scpi.query_float("SOUR:POW?")
-
     def measure_power_dbm(self) -> float:
-        return self.measure_power()
+        return self._scpi.query_float("SOUR:POW?")
 
     def set_arb_sample_clock(self, sample_clock_hz: float) -> None:
         if not math.isfinite(sample_clock_hz) or sample_clock_hz <= 0:
@@ -118,7 +114,7 @@ class RohdeSmbv100bVsg(GenericVSG):
         if not payload.startswith(b"{TYPE: SMU-WV,"):
             raise ValueError("invalid native R&S waveform header")
         self._scpi.write_binary_block(f'MMEM:DATA "{remote_name}",', payload)
-        wait_opc(self._scpi)
+        self._scpi.wait_opc()
 
     def delete_waveform(self, remote_name: str) -> None:
         super().delete_waveform(_waveform_name(remote_name))

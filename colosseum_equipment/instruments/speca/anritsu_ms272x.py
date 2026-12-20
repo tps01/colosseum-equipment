@@ -157,6 +157,3 @@ class AnritsuMs272x(GenericSpecA):
                 raise EquipmentResponseError("zero-span/time data cannot be exported as frequency CSV")
             axis = [start + i * (stop - start) / (len(values) - 1) for i in range(len(values))]
             return (axis if include_frequency else [float(i) for i in range(len(values))]), values
-
-    def close(self) -> None:
-        self._scpi._transport.close()

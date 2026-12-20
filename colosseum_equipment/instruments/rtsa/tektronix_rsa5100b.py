@@ -26,7 +26,6 @@ from colosseum_equipment.instruments.speca.trace_csv import (
     parse_trace_amplitudes,
     write_trace_csv,
 )
-from colosseum_equipment.protocols.scpi import wait_opc
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -67,7 +66,7 @@ class TektronixRSA5100BRtsa(GenericRtsa):
 
     def preset(self) -> None:
         self._scpi.write("*RST")
-        wait_opc(self._scpi)
+        self._scpi.wait_opc()
 
     def set_center_freq(self, frequency_hz: float) -> None:
         self._ensure_spectrum_view()
@@ -127,7 +126,7 @@ class TektronixRSA5100BRtsa(GenericRtsa):
     def run(self) -> None:
         self._ensure_spectrum_view()
         super().run()
-        wait_opc(self._scpi)
+        self._scpi.wait_opc()
 
     def peak_search(self, marker: int = 1) -> None:
         self._ensure_spectrum_view()

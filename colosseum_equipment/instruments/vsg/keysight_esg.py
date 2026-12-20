@@ -6,7 +6,6 @@ from typing import TYPE_CHECKING, Any
 from colosseum_equipment.instruments._capabilities import unsupported
 from colosseum_equipment.instruments.registry import _confirmed_generic_commands, instrument_model
 from colosseum_equipment.instruments.vsg.keysight_swept import KeysightSweepBase
-from colosseum_equipment.protocols.scpi import wait_opc
 
 if TYPE_CHECKING:
     from colosseum_equipment.transports.base import Transport
@@ -111,12 +110,12 @@ class KeysightESGVSG(KeysightSweepBase):
     def delete_waveform(self, remote_name: str) -> None:
         self._require_arb("delete_waveform")
         self._scpi.write(f'MMEM:DEL "{remote_name}"')
-        wait_opc(self._scpi)
+        self._scpi.wait_opc()
 
     def delete_all_waveforms(self) -> None:
         self._require_arb("delete_all_waveforms")
         self._scpi.write("MMEM:DEL:WFM1")
-        wait_opc(self._scpi)
+        self._scpi.wait_opc()
 
     def set_multicarrier(self, num_tones: int, spacing_hz: float) -> None:
         self._require_vector("set_multicarrier")

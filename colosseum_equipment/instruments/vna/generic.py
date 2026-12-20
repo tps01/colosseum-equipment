@@ -13,7 +13,7 @@ from colosseum_equipment.instruments.vna.trace_export import (
     parse_vna_trace_values,
     write_trace_csv,
 )
-from colosseum_equipment.protocols.scpi import SCPIHelper, wait_opc
+from colosseum_equipment.protocols.scpi import SCPIHelper
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -54,7 +54,7 @@ class GenericVna(ScpiInstrumentMixin):
 
     def preset(self) -> None:
         self._scpi.write("*RST")
-        wait_opc(self._scpi)
+        self._scpi.wait_opc()
 
     def set_start_frequency(self, frequency_hz: float) -> None:
         self._scpi.write(f"SENS:FREQ:STAR {frequency_hz:.6f}")
@@ -67,10 +67,10 @@ class GenericVna(ScpiInstrumentMixin):
 
     def single_sweep(self) -> None:
         self._scpi.write(f"{self._init()}:IMM")
-        wait_opc(self._scpi)
+        self._scpi.wait_opc()
 
     def wait_complete(self) -> None:
-        wait_opc(self._scpi)
+        self._scpi.wait_opc()
 
     def abort(self) -> None:
         self._ensure_scpi_vna("abort")
@@ -120,7 +120,7 @@ class GenericVna(ScpiInstrumentMixin):
     def perform_ecal(self, ports: str) -> None:
         self._ensure_scpi_vna("perform_ecal")
         self._scpi.write(f"{self._sens()}:CORR:COLL:GUID {ports}")
-        wait_opc(self._scpi)
+        self._scpi.wait_opc()
 
     def set_marker(self, marker: int, frequency_hz: float, *, trace: int = 1) -> None:
         self._ensure_scpi_vna("set_marker")
