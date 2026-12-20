@@ -32,9 +32,6 @@ Example workflows
 
 Offline smoke without hardware uses ``examples/configs/config.rf.visa-sim.toml``.
 Hardware template: ``examples/configs/config.rf.hardware.toml.example``.
-Contributor visa-sim pytest markers are documented with the package's
-development and fixture notes.
-
 Trace and capture artifacts
 ---------------------------
 

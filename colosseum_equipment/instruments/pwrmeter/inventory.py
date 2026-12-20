@@ -1,7 +1,7 @@
 """Average RF power on EPM-P/P-Series bodies, USB thermal and NRP sensors.
 
 Attached E/N-series sensors are configured through a meter body, not registered
-as separately addressable instruments. Envelope peak/gating is not implemented.
+as separately addressable instruments.
 Manuals: E4416/E4417 programming guide; N1911A/12A 9018-05085;
 U8480 Series programming guide; R&S NRPxxS(N) operating manual.
 """
@@ -196,7 +196,6 @@ class AnritsuMl2495a(GenericPwrMeter):
 
     https://dl.cdn-anritsu.com/en-us/test-measurement/files/Manuals/Programming-Manual/13000-00239J.pdf
     CWO reads current CW result; no promise of a newly triggered conversion.
-    Pulsed mode, profile, peak and trigger acquisition are outside this subset.
     """
 
     def __init__(self, transport: Transport, config: dict[str, Any]) -> None:

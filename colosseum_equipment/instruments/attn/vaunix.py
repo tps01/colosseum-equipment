@@ -1,7 +1,6 @@
 """Vaunix Lab Brick LDA attenuators — vendor SDK/DLL only, not SCPI.
 
 Manual / SDK: https://vaunix.com/digital-attenuators/
-Same disposition as LadyBug / NRP-Z: do not invent SCPI for DLL devices.
 """
 
 from __future__ import annotations
