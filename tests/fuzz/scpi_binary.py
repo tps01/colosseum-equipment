@@ -44,7 +44,7 @@ def main() -> None:
     """Instrument before target imports and forward CLI options to libFuzzer."""
     import atheris
 
-    with atheris.instrument_imports():
+    with atheris.instrument_imports(include=["colosseum_equipment"]):
         import colosseum_equipment.protocols.scpi  # noqa: F401
 
     atheris.Setup(sys.argv, atheris.instrument_func(check_input))

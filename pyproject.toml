@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "colosseum-equipment"
-version = "0.33.6"
+version = "0.33.7"
 description = "Colosseum equipment and I/O plugin (instruments, VISA/serial, DIO)"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -44,6 +44,10 @@ markers = [
     "visa_sim: exercises the PyVISA-sim backend",
     "plot: exercises matplotlib plot generation (slower)",
     "gui: opens a Tk window (skip in headless CI)",
+]
+filterwarnings = [
+  # matplotlib < 3.11 calls the camelCase pyparsing API that pyparsing 3.3 deprecates.
+  "ignore:'\\w+' (argument is )?deprecated:UserWarning:matplotlib",
 ]
 
 [tool.black]
