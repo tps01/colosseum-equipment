@@ -9,8 +9,9 @@ Driver selection
    for that equipment kind. Genesys serial devices also use a bare ``IDN?``
    probe on serial/ASRL resources.
 3. A failed/unknown identity, wrong-kind match, or unregistered identified
-   model falls back to the kind's generic driver. Serial, GNSS, and relay kinds
-   skip identity probing; sim and HTTP transports also use generic when no
+   model falls back to the kind's generic driver. Serial kinds skip identity
+   probing. GNSS uses a vendor stream probe. Relay rows probe ``state.json``
+   then ``state.xml``. Other sim and HTTP transports use generic when no
    explicit model is configured. The generic driver is not proof that every
    generic command works on the instrument.
 

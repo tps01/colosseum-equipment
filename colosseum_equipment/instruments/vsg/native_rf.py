@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any
 from colosseum_equipment.exceptions import EquipmentResponseError
 from colosseum_equipment.instruments._capabilities import unsupported
 from colosseum_equipment.instruments.vsg.generic import GenericVSG
-from colosseum_equipment.protocols.scpi import SCPIHelper, wait_opc
+from colosseum_equipment.protocols.scpi import SCPIHelper
 
 if TYPE_CHECKING:
     from colosseum_equipment.transports.base import Transport
@@ -68,7 +68,7 @@ class NativeSweepVsg(GenericVSG):
         return command
 
     def _synchronize(self) -> None:
-        wait_opc(self._scpi)
+        self._scpi.wait_opc()
 
     # --- carrier ---
     def set_frequency(self, frequency: float) -> None:

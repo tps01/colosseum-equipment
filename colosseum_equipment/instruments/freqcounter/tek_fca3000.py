@@ -7,7 +7,7 @@ Catalog: https://www.tek.com/en/frequency-counter/mca3000-manual/fca3000-and-fca
 from __future__ import annotations
 
 from colosseum_equipment.instruments.freqcounter.generic import GenericFreqCounter
-from colosseum_equipment.instruments.registry import instrument_model
+from colosseum_equipment.instruments.registry import _confirmed_generic_commands, instrument_model
 
 
 @instrument_model(
@@ -22,12 +22,7 @@ from colosseum_equipment.instruments.registry import instrument_model
     "tektronix-mca3027",
     "tektronix-mca3040",
 )
+@_confirmed_generic_commands("measure_frequency", "measure_period")
 class TekFca3000FreqCounter(GenericFreqCounter):
     def set_gate_time(self, seconds: float) -> None:
         self._scpi.write(f"SENSe:FREQuency:GATE:TIME {seconds}")
-
-    def measure_frequency(self, *, channel: int = 1) -> float:
-        return self._measure("FREQ", channel)
-
-    def measure_period(self, *, channel: int = 1) -> float:
-        return self._measure("PER", channel)

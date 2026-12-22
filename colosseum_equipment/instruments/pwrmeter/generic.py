@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Any
 from colosseum_equipment.exceptions import EquipmentCapabilityError
 from colosseum_equipment.instruments._base import ScpiInstrumentMixin
 from colosseum_equipment.instruments.registry import best_effort_commands, instrument_model
-from colosseum_equipment.protocols.scpi import SCPIHelper, wait_opc
+from colosseum_equipment.protocols.scpi import SCPIHelper
 
 if TYPE_CHECKING:
     from colosseum_equipment.transports.base import Transport
@@ -62,7 +62,7 @@ class GenericPwrMeter(ScpiInstrumentMixin):
         init = "INIT" if ch == 1 else f"INIT{ch}"
         self._scpi.write(f"{init}:CONT OFF")
         self._scpi.write(f"{init}:IMM")
-        wait_opc(self._scpi)
+        self._scpi.wait_opc()
 
     def measure_power_dbm(self, *, channel: int = 1) -> float:
         prefix = self._sensor_prefix(channel)

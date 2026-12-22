@@ -14,7 +14,7 @@ from colosseum_equipment.transports.visa import normalize_visa_resource
 
 _logger = get_logger("colosseum.equipment")
 
-_NO_PROBE_KINDS = frozenset({"serial", "relay"})
+_NO_PROBE_KINDS = frozenset({"serial"})
 # Genesys default bus address is 6 (bench tools often send ``ADR 06``).
 _GENESYS_ADR_CANDIDATES = (6,)
 
@@ -28,6 +28,31 @@ def instrument_config(kind: str, config: dict[str, Any], model: str) -> dict[str
         if "baudrate" not in resolved:
             resolved["baudrate"] = 9600
     return resolved
+
+
+def _resolve_relay_model(transport: object) -> str:
+    from colosseum_equipment.instruments.relay.controlbyweb import classify_relay_probe
+
+    query = getattr(transport, "query", None)
+    if not callable(query):
+        return "generic"
+    json_body: str | None = None
+    xml_body: str | None = None
+    try:
+        json_body = str(query("state.json"))
+    except Exception as exc:
+        _logger.warning("equipment.relay state.json probe failed: %s", exc)
+    hit = classify_relay_probe(json_body, None)
+    if hit:
+        return hit
+    try:
+        xml_body = str(query("state.xml"))
+    except Exception as exc:
+        _logger.warning("equipment.relay state.xml probe failed: %s", exc)
+    hit = classify_relay_probe(None, xml_body)
+    if hit and hit in registered_models("relay"):
+        return hit
+    return "generic"
 
 
 def _resolve_gnss_model(transport: object) -> str:
@@ -79,6 +104,7 @@ def resolve_instrument_model(kind: str, config: dict[str, Any], transport: objec
     is classified from ``*IDN?`` within ``kind``, falling back to ``generic``.
     A COM or ASRL resource is probed with ``IDN?`` first (Genesys may need
     ``ADR n`` first). A Lambda GEN reply selects ``tdk-genesys-serial``.
+    Relay rows probe ``state.json`` then ``state.xml``.
     """
     explicit = str(config.get("model") or "").strip().lower()
     if explicit:
@@ -87,6 +113,7 @@ def resolve_instrument_model(kind: str, config: dict[str, Any], transport: objec
     # Ordered kind/driver rules; first match returns without *IDN?.
     early_rules: list[tuple[bool, Callable[[], str]]] = [
         (kind == "gnss", lambda: _resolve_gnss_model(transport)),
+        (kind == "relay", lambda: _resolve_relay_model(transport)),
         (kind in _NO_PROBE_KINDS, lambda: "generic"),
     ]
     for matches, resolve in early_rules:

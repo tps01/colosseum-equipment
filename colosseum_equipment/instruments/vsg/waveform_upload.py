@@ -12,7 +12,6 @@ from colosseum_equipment.instruments.vsg.iq_load import load_iq_interleaved_i16
 from colosseum_equipment.protocols.scpi import (
     SCPIHelper,
     format_definite_length_block,
-    wait_opc,
 )
 
 _logger = get_logger("colosseum.equipment")
@@ -179,7 +178,7 @@ def _upload_via_scpi(
         len(payload),
         remote_name,
     )
-    wait_opc(scpi)
+    scpi.wait_opc()
 
 
 def _remote_basename(remote_name: str, local_path: Path) -> str:

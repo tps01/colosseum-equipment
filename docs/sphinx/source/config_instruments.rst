@@ -214,9 +214,11 @@ equipment.pwrmeter
 equipment.relay
 ---------------
 
-HTTP kind. ``resource`` is required. ``model`` is not a registered key;
-``GenericRelay`` still defaults it to ``generic`` and refuses commands until
-the row names ``controlbyweb-webrelay`` or ``controlbyweb-x410``.
+HTTP kind. ``resource`` is required. Omit ``model`` to probe ``state.json``
+then ``state.xml``; a nonempty ``model`` skips that probe. ``generic`` refuses
+commands. ``controlbyweb-webrelay`` covers classic WebRelay, original
+WebRelay-Quad, and numbered ``state.xml``. ``controlbyweb-x410`` covers
+400-series ``state.json``.
 
 .. code-block:: toml
 
@@ -224,11 +226,12 @@ the row names ``controlbyweb-webrelay`` or ``controlbyweb-x410``.
    relay_id = 1                               # required integer id
    resource = "http://192.0.2.20/"            # required; missing resource fails the open
    driver = "http"                            # optional; explicit driver, else http for this kind
+   model = "controlbyweb-webrelay"            # optional; omit to probe; nonempty skips probe
    timeout = 5.0                              # optional; seconds; default 5.0
    username = ""                              # optional; HTTP basic user; default empty
    password = ""                              # optional; HTTP basic password; default empty
    channel = 1                                # optional; default channel; default 1
-   relay_count = 8                            # optional; default 8
+   relay_count = 8                            # optional; omit to infer channels from state
 
 equipment.rfswitch
 ------------------

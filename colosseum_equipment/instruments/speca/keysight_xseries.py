@@ -156,6 +156,3 @@ class KeysightSpectrumAnalyzer(ModeMarkerSpecA):
                 frequency_axis(center, span, len(values)) if include_frequency else [float(index) for index in range(count)]
             )
             return axis, values
-
-    def close(self) -> None:
-        self._scpi._transport.close()

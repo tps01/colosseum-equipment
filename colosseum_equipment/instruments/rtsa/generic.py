@@ -15,7 +15,7 @@ from colosseum_equipment.instruments.rtsa.iq_export import (
     write_iq_mat,
     write_iq_tar,
 )
-from colosseum_equipment.protocols.scpi import SCPIHelper, wait_opc
+from colosseum_equipment.protocols.scpi import SCPIHelper
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -57,7 +57,7 @@ class GenericRtsa(ScpiInstrumentMixin):
 
     def preset(self) -> None:
         self._scpi.write("*RST")
-        wait_opc(self._scpi)
+        self._scpi.wait_opc()
 
     def set_center_freq(self, frequency_hz: float) -> None:
         self._scpi.write(f"FREQ:CENT {frequency_hz:.6f}")

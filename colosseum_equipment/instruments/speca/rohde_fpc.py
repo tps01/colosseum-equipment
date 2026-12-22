@@ -155,6 +155,3 @@ class RohdeFpc1500(GenericSpecA):
             # Firmware revisions have different fixed trace lengths (631 / 1183).
             axis = [start + i * (stop - start) / (len(values) - 1) for i in range(len(values))]
             return (axis if include_frequency else [float(i) for i in range(len(values))]), values
-
-    def close(self) -> None:
-        self._scpi._transport.close()

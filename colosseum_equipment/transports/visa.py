@@ -95,10 +95,6 @@ def open_resource_manager(
         return pyvisa.ResourceManager("@py")
 
 
-def _new_resource_manager(visa_library: str | None, sim_path: str | None) -> Any:  # noqa: ANN401
-    return open_resource_manager(visa_library, sim_path=sim_path)
-
-
 def _enable_tcp_nodelay(session: Any) -> tuple[object | None, object | None]:  # noqa: ANN401
     """Return ``(attribute, previous)`` after enabling TCP no-delay, or ``(None, None)``."""
     try:
@@ -132,11 +128,11 @@ def _acquire_resource_manager(
     """Return ``(manager, shared)``. A shared manager is closed by ``close_all``."""
     cache = _context_cache()
     if cache is None:
-        return _new_resource_manager(visa_library, sim_path), False
+        return open_resource_manager(visa_library, sim_path=sim_path), False
     key = f"visa:manager:sim:{sim_path}" if sim_path is not None else f"visa:manager:lib:{visa_library or ''}"
 
     def _open() -> Any:  # noqa: ANN401
-        return _new_resource_manager(visa_library, sim_path)
+        return open_resource_manager(visa_library, sim_path=sim_path)
 
     return cached_resource(cache, key, _open), True
 

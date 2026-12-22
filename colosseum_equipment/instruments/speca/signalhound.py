@@ -78,6 +78,3 @@ class SignalHoundSpike(GenericSpecA):
                 raise EquipmentResponseError("Spike trace frequency increment must be positive")
             axis = [start + i * increment for i in range(count)] if include_frequency else [float(i) for i in range(count)]
             return axis, values
-
-    def close(self) -> None:
-        self._scpi._transport.close()

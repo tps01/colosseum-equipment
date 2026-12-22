@@ -342,7 +342,3 @@ def is_no_error(entry: str) -> bool:
         return int(float(entry.split(",", 1)[0])) == 0
     except ValueError:
         return False
-
-
-def wait_opc(scpi: SCPIHelper) -> None:
-    scpi.query("*OPC?")

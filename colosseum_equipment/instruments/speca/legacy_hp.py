@@ -69,9 +69,6 @@ class HpLegacySpectrum(GenericSpecA):
         self._marker(marker)
         return self._scpi.query_float("MKF?;")
 
-    def close(self) -> None:
-        self._scpi._transport.close()
-
 
 @instrument_model("speca", "keysight-8593e")
 @supported_commands(*_CONTROLS)

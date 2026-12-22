@@ -29,8 +29,6 @@ def _selected_instrument(**instrument_ids: object) -> tuple[str, int]:
     )
 
 
-
-
 def _resolve_kind(**kwargs: object) -> tuple[str, int]:
     selected = [(kwargs[param], kind) for param, kind in _KIND_ID_PARAMS.items() if kwargs.get(param) is not None]
     if len(selected) != 1:
@@ -38,13 +36,6 @@ def _resolve_kind(**kwargs: object) -> tuple[str, int]:
         raise ValueError(f"Specify exactly one of {names}")
     value, kind = selected[0]
     return kind, int(cast("int", value))
-
-
-def _scpi_helper(**instrument_ids: object) -> SCPIHelper:
-    kind, equipment_id = _resolve_kind(
-        **{key: instrument_ids[key] for key in _KIND_ID_PARAMS if instrument_ids.get(key) is not None},
-    )
-    return for_instrument(kind, equipment_id)
 
 
 def _make_scpi_api(name: str, method: str, return_annotation: object) -> Callable[..., object]:
@@ -70,7 +61,7 @@ def _make_scpi_api(name: str, method: str, return_annotation: object) -> Callabl
     def api(*, command: str, **instrument_ids: int | None) -> object:
         kind, equipment_id = _selected_instrument(**instrument_ids)
         _logger.info(action, kind, equipment_id)
-        helper = _scpi_helper(**instrument_ids)
+        helper = for_instrument(kind, equipment_id)
         return getattr(helper, method)(command)
 
     api.__name__ = name
@@ -187,7 +178,7 @@ def _make_drain_error_queue() -> Callable[..., list[str]]:
             equipment_id,
             max_errors,
         )
-        helper = _scpi_helper(**instrument_ids)
+        helper = for_instrument(kind, equipment_id)
         return helper.drain_error_queue(max_errors=max_errors)
 
     api.__name__ = "drain_error_queue"

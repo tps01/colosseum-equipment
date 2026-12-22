@@ -11,10 +11,6 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
-env:
-  # Core #149 supplies the required 0.18.16 API while it is awaiting merge into develop.
-  COLOSSEUM_CORE_REF: 89a1ce455bcf4a62cf7c6b3a327df0f802b1d744
-
 jobs:
   test:
     runs-on: ubuntu-24.04
@@ -27,17 +23,16 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: tps01/colosseum-core
-          ref: ${{ env.COLOSSEUM_CORE_REF }}
+          ref: develop
           path: .deps/colosseum-core
       - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python-version }}
+      - uses: astral-sh/setup-uv@v10.4.2
       - name: Install
         run: |
-          python -m pip install -U pip
-          python -m pip install -e .deps/colosseum-core
-          python -m pip install -r requirements.txt
-          python -m pip check
+          uv pip install --system -e .deps/colosseum-core -r requirements.txt
+          uv pip check --system
       - name: Test
         # Exclude @pytest.mark.gui (Tk display); those skip locally without a display too.
         run: pytest -q -m "not gui"
@@ -62,16 +57,16 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: tps01/colosseum-core
-          ref: ${{ env.COLOSSEUM_CORE_REF }}
+          ref: develop
           path: .deps/colosseum-core
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
+      - uses: astral-sh/setup-uv@v10.4.2
       - name: Install
         run: |
-          python -m pip install -e .deps/colosseum-core
-          python -m pip install -r requirements.txt
-          python -m pip check
+          uv pip install --system -e .deps/colosseum-core -r requirements.txt
+          uv pip check --system
       - name: Fuzz ${{ matrix.target }}
         env:
           FUZZ_TARGET: ${{ matrix.target }}
@@ -99,18 +94,47 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: tps01/colosseum-core
-          ref: ${{ env.COLOSSEUM_CORE_REF }}
+          ref: develop
           path: .deps/colosseum-core
       - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
+      - uses: astral-sh/setup-uv@v10.4.2
       - name: Install
         run: |
           sudo apt-get update
           sudo apt-get install -y pandoc
-          python -m pip install -U pip setuptools wheel
-          python -m pip install "sphinx>=7.0,<9"
-          python -m pip install -e .deps/colosseum-core
-          python -m pip install -r requirements.txt
+          uv pip install --system "sphinx>=7.0,<9" -e .deps/colosseum-core -r requirements.txt
       - name: Build documentation
         run: python scripts/build_pages.py
+
+  # Install the lowest versions every direct dependency allows (core at its oldest allowed
+  # release) on the minimum Python; the test job above covers the newest allowed versions.
+  lowest:
+    name: pytest at lowest direct dependencies (py3.10)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.10"
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Resolve the oldest allowed core release
+        id: core
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          uv pip install --system packaging
+          echo "ref=$(python scripts/ci/resolve_core_ref.py --lowest)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          repository: tps01/colosseum-core
+          ref: ${{ steps.core.outputs.ref }}
+          path: .deps/colosseum-core
+      - name: Install dependency floors, then test tools
+        run: |
+          uv pip install --system --resolution lowest-direct -e . -e .deps/colosseum-core
+          uv pip install --system -e .deps/colosseum-core -r requirements.txt
+          uv pip list --system
+      - name: Test
+        run: pytest -q -m "not gui"

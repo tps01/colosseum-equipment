@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Any
 from colosseum.logging import get_logger
 
 from colosseum_equipment.exceptions import EquipmentConnectionError
+from colosseum_equipment.instruments._base import ScpiInstrumentMixin
 from colosseum_equipment.io._dio_validate import (
     require_line,
     require_mask_value,
@@ -26,7 +27,7 @@ def _line_mask(port_lines: int) -> int:
     return (1 << port_lines) - 1
 
 
-class ScpiDioBackend:
+class ScpiDioBackend(ScpiInstrumentMixin):
     """Digital I/O over an existing VISA/serial transport using SCPI-99 DIG commands."""
 
     def __init__(
@@ -155,6 +156,3 @@ class ScpiDioBackend:
     def read_pin(self, line: int) -> bool:
         require_line(line, self._port_lines)
         return bool(self.read_port() & (1 << line))
-
-    def close(self) -> None:
-        self._scpi._transport.close()
