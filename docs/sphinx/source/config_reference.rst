@@ -94,8 +94,9 @@ HTTP relay keys
 
 Kind ``relay`` is ``address="http"``. ``resource`` is required.
 ``HttpTransport`` reads ``timeout`` (default ``5.0`` seconds), ``username``,
-and ``password`` (both default to an empty string). The instrument page
-repeats this row with ``channel`` and ``relay_count``.
+and ``password`` (both default to an empty string). Omit ``model`` to probe
+the relay type. The instrument page repeats this row with ``channel`` and
+``relay_count``.
 
 .. code-block:: toml
 
@@ -103,11 +104,12 @@ repeats this row with ``channel`` and ``relay_count``.
    relay_id = 1                    # required integer id
    resource = "http://192.0.2.20/" # required; missing resource fails the open
    driver = "http"                 # optional; explicit driver, else http for this kind
+   model = "controlbyweb-webrelay" # optional; omit to probe; nonempty skips probe
    timeout = 5.0                   # optional; seconds; default 5.0
    username = ""                   # optional; HTTP basic user; default empty
    password = ""                   # optional; HTTP basic password; default empty
    channel = 1                     # optional; GenericRelay default channel; default 1
-   relay_count = 8                 # optional; GenericRelay relay count; default 8
+   relay_count = 8                 # optional; omit to infer channels from state
 
 
 Startup settings and outputs

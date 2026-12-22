@@ -42,7 +42,7 @@ _kind_specs: dict[str, KindSpec] = {}
 _load_state = "idle"
 _best_effort_warned: set[tuple[str, str]] = set()
 
-_HTTP_OPTIONAL = ("driver", "timeout", "username", "password")
+_HTTP_OPTIONAL = ("driver", "model", "timeout", "username", "password")
 
 
 @dataclass(frozen=True)

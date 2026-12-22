@@ -70,8 +70,8 @@ def test_controlbyweb_set_all_and_measure_all() -> None:
     )
     inst.set_all(0b0101)
     assert "state.json?relay1=1&relay2=0&relay3=1&relay4=0" in stub.paths
-    inst.set_pulse_width_s(2, 0.75)
-    assert "state.json?pulseTime2=0.75" in stub.paths
+    with pytest.raises(EquipmentCapabilityError, match="pulseTime is not stored"):
+        inst.set_pulse_width_s(2, 0.75)
     assert inst.measure_all() == 0b0101
 
 
