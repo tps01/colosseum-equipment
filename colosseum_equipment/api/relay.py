@@ -87,7 +87,10 @@ def set_all(*, relay_id: EquipmentId, bitmask: int) -> None:
 @command
 @broadcastable("relay", "relay_id")
 def set_pulse_width_s(*, relay_id: EquipmentId, channel: int, width_s: float) -> None:
-    """Set the preset pulse width for a relay channel (ControlByWeb ``pulseTimeN``).
+    """Set a stored pulse width when the relay model supports that preset.
+
+    ControlByWeb ``pulseTime`` is not stored; use ``pulse_relay(..., duration_s=)``
+    for a one-shot width. Unsupported models raise ``EquipmentCapabilityError``.
 
     :param relay_id: Configured ``equipment.relay`` ID.
 

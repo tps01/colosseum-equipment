@@ -131,16 +131,53 @@ def test_serial_visa_non_lambda_idn_falls_back_to_star() -> None:
     assert other.queries == ["*IDN?"]
 
 
-def test_sim_http_and_relay_skip_the_probe() -> None:
+def test_sim_and_http_skip_the_probe() -> None:
     probe = _Probe("LAMBDA,GEN30-50")
     assert resolve_instrument_model("psu", {"driver": "sim"}, probe) == "generic"
+    attn = {"driver": "http", "resource": "http://10.0.0.8"}
+    assert resolve_instrument_model("attn", attn, probe) == "generic"
+    assert probe.queries == []
+
+
+class _RelayProbe:
+    def __init__(self, bodies: dict[str, str]) -> None:
+        self._bodies = bodies
+        self.queries: list[str] = []
+
+    def query(self, data: str) -> str:
+        self.queries.append(data)
+        if data not in self._bodies:
+            raise RuntimeError(f"missing {data}")
+        return self._bodies[data]
+
+
+def test_relay_omit_model_probes_json_then_xml() -> None:
+    x410 = _RelayProbe({"state.json": '{"relay1":"0","vin":"12.2"}'})
+    x410_model = resolve_instrument_model("relay", {"resource": "http://192.168.1.2"}, x410)
+    assert x410_model == "controlbyweb-x410"
+    assert x410.queries == ["state.json"]
+
+    classic = _RelayProbe({"state.xml": "<datavalues><relaystate>0</relaystate></datavalues>"})
+    classic_model = resolve_instrument_model("relay", {"resource": "http://192.168.1.3"}, classic)
+    assert classic_model == "controlbyweb-webrelay"
+    assert classic.queries == ["state.json", "state.xml"]
+
+    quad = _RelayProbe({"state.xml": "<datavalues><relay1state>1</relay1state></datavalues>"})
+    assert resolve_instrument_model("relay", {"resource": "http://192.168.1.4"}, quad) == "controlbyweb-webrelay"
+
+    unknown = _RelayProbe({})
+    assert resolve_instrument_model("relay", {"resource": "http://192.168.1.5"}, unknown) == "generic"
+
+
+def test_relay_explicit_model_does_not_query() -> None:
+    probe = _RelayProbe({"state.json": '{"relay1":"1"}'})
     assert (
         resolve_instrument_model(
             "relay",
-            {"resource": "http://192.168.1.2"},
+            {"resource": "http://192.168.1.2", "model": "controlbyweb-webrelay"},
             probe,
         )
-        == "generic"
+        == "controlbyweb-webrelay"
     )
     assert probe.queries == []
 

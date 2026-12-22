@@ -63,6 +63,7 @@ def test_kind_specs_are_the_config_and_scpi_map() -> None:
     relay = specs["relay"].section()
     assert relay.required_keys == ("resource",)
     assert "username" in relay.optional_keys
+    assert "model" in relay.optional_keys
     attn = specs["attn"].section()
     assert attn.required_keys == ()
     assert "port" in attn.optional_keys
