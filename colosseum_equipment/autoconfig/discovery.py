@@ -5,8 +5,10 @@ baud list. VISA ASRL sessions enable CR termination (matching bench tools). Fluk
 handheld ``QM`` and GNSS vendor probes are opt-in (``qm=True`` / ``gnss=True``)
 and run only after IDN fails. Hard serial open errors abort further baud tries.
 Optional ``gpib_scan`` sweeps ``GPIB0`` primary addresses when list_resources is
-empty for GPIB. Linux ``/dev/usbtmcN`` nodes are probed without VISA. FTDI /
-digital IO adapters are not discovered here.
+empty for GPIB. Linux ``/dev/usbtmcN`` nodes are probed without VISA. ControlByWeb
+relays are found by HTTP ``state.json`` / ``state.xml`` on local ARP neighbors,
+and on ``subnets`` hosts when those are supplied. FTDI / digital IO adapters are
+not discovered here.
 """
 
 from __future__ import annotations
@@ -18,7 +20,7 @@ import threading
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from enum import Enum, auto
-from ipaddress import IPv4Network
+from ipaddress import IPv4Address, IPv4Network
 from pathlib import Path
 from posixpath import realpath
 from typing import TYPE_CHECKING, Any, Protocol, cast
@@ -46,8 +48,14 @@ from colosseum_equipment.autoconfig.network_filter import (
 )
 from colosseum_equipment.autoconfig.qm_probe import query_qm_model
 from colosseum_equipment.autoconfig.sort import interface_name, parse_tcpip_host_ip, sort_resources
-from colosseum_equipment.autoconfig.tcpip_scan import reachable_resources, scan_hosts
-from colosseum_equipment.instruments.identify import probe_identity
+from colosseum_equipment.autoconfig.tcpip_scan import (
+    reachable_http_hosts,
+    reachable_resources,
+    scan_hosts,
+)
+from colosseum_equipment.instruments.identify import probe_identity, probe_relay_model
+from colosseum_equipment.network import list_ipv4_network_bindings
+from colosseum_equipment.transports.http import HttpTransport
 from colosseum_equipment.transports.usbtmc import UsbtmcTransport, list_usbtmc_devices
 from colosseum_equipment.transports.visa import normalize_visa_resource, open_resource_manager
 
@@ -904,6 +912,99 @@ def _probe_tcpip_subnets(
         )
 
 
+def _binding_networks(bindings: Sequence[IPv4NetworkBinding]) -> list[IPv4Network]:
+    networks: list[IPv4Network] = []
+    for binding in bindings:
+        try:
+            networks.append(IPv4Network(f"{binding.network}/{binding.prefix}", strict=False))
+        except ValueError:
+            continue
+    return networks
+
+
+def _http_scan_hosts(
+    local_networks: Sequence[IPv4Network],
+    subnet_networks: Sequence[IPv4Network],
+    *,
+    exhaustive: bool,
+) -> list[IPv4Address]:
+    hosts: list[IPv4Address] = []
+    seen: set[IPv4Address] = set()
+    if local_networks:
+        for host in scan_hosts(local_networks, exhaustive=False):
+            if host not in seen:
+                seen.add(host)
+                hosts.append(host)
+    if subnet_networks:
+        for host in scan_hosts(subnet_networks, exhaustive=exhaustive):
+            if host not in seen:
+                seen.add(host)
+                hosts.append(host)
+    return hosts
+
+
+def _assigned_tcpip_ips(state: _DiscoveryState) -> set[IPv4Address]:
+    return {
+        host
+        for assignment in state.assignments
+        if (host := parse_tcpip_host_ip(assignment.resource)) is not None
+    }
+
+
+def _host_blacklisted(host: IPv4Address, blocked: Sequence[BlockedSubnet]) -> bool:
+    return any(host in subnet.network for subnet in blocked)
+
+
+def _probe_http_relays(
+    state: _DiscoveryState,
+    hosts: Sequence[IPv4Address],
+    blocked: Sequence[BlockedSubnet],
+    timeout: float,
+) -> None:
+    assigned_ips = _assigned_tcpip_ips(state)
+    candidates = [
+        host for host in hosts
+        if host not in assigned_ips and not _host_blacklisted(host, blocked)
+    ]
+    initial_count = len(state.assignments)
+    for host in reachable_http_hosts(candidates, timeout):
+        resource = f"http://{host}"
+        if state.is_assigned(resource):
+            _record_skip(state, resource, "duplicate_resource")
+            continue
+        log_probing(state.logger, resource)
+        try:
+            transport = HttpTransport(resource, timeout=timeout)
+        except Exception as exc:
+            _record_skip(state, resource, f"probe_failed: {exc}")
+            continue
+        try:
+            model = probe_relay_model(transport, log_failures=False)
+        except Exception as exc:
+            _record_skip(state, resource, f"probe_failed: {exc}")
+            continue
+        finally:
+            with contextlib.suppress(Exception):
+                transport.close()
+        if model is None:
+            _record_skip(state, resource, "no_kind_match")
+            continue
+        _record_assignment(
+            state,
+            kind="relay",
+            model=model,
+            idn=f"RELAY:{model}",
+            resource=resource,
+            port=None,
+            baudrate=None,
+        )
+    if state.logger is not None:
+        state.logger.info(
+            "Autoconfig HTTP relay scan found %d additional instruments",
+            len(state.assignments) - initial_count,
+        )
+
+
 def _list_com_ports(list_comports: Callable[[], Sequence[Any]] | None) -> Sequence[Any]:
     if list_comports is not None:
         return list_comports()
@@ -1002,7 +1103,8 @@ def discover_equipment_config(
     board appears present. Linux ``/dev/usbtmcN`` nodes are probed without VISA.
     Search cached IPv4 neighbors in ``subnets`` for standard VXI-11 and HiSLIP
     endpoints. With ``exhaustive=True``, try every usable address in those subnets.
-    FTDI adapters are not discovered.
+    HTTP-probe local ARP neighbors, and ``subnets`` hosts when supplied, for
+    ControlByWeb relays. FTDI adapters are not discovered.
     """
     visa_timeout = _DEFAULT_VISA_TIMEOUT_S if timeout is None else timeout
     direct_timeout = _DEFAULT_DIRECT_TIMEOUT_S if timeout is None else timeout
@@ -1054,6 +1156,15 @@ def discover_equipment_config(
         gnss=gnss,
         open_serial_fn=open_serial or _default_open_serial,
         list_comports=list_comports,
+    )
+    local_bindings = (
+        list(network_bindings) if network_bindings is not None else list_ipv4_network_bindings()
+    )
+    _probe_http_relays(
+        state,
+        _http_scan_hosts(_binding_networks(local_bindings), networks, exhaustive=exhaustive),
+        blocked,
+        direct_timeout,
     )
     return _finalize_discovery(
         state,

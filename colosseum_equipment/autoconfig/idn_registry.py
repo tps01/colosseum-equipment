@@ -489,4 +489,5 @@ KIND_SECTIONS: dict[str, tuple[str, str]] = {
     "vna": ("equipment.vna", "vna_id"),
     "phasenoiseanalyzer": ("equipment.phasenoiseanalyzer", "phasenoiseanalyzer_id"),
     "gnss": ("equipment.gnss", "gnss_id"),
+    "relay": ("equipment.relay", "relay_id"),
 }
