@@ -116,8 +116,9 @@ Hard ASRL open errors (for example parity) abort further baud tries on that
 port. Pass ``qm=True`` / ``gnss=True`` to enable Fluke handheld ``QM`` or GNSS
 vendor probes after IDN fails (both off by default). Unreachable TCPIP hosts
 may still need ``blacklist=``. FTDI / digital IO adapters are
-not discovered. When a config is already loaded, discovery replaces the
-``equipment`` table only; other tables (messaging, ``io``, metadata) stay.
+not discovered. When a config is already loaded, discovery replaces only the
+equipment kinds it scans; other ``equipment`` sections (such as ``serial`` and
+``jtag``) and other tables (messaging, ``io``, metadata) stay.
 To review a reusable
 file, pass ``export_path="config.toml"`` and inspect model, resource/port, and
 assigned IDs before writing acceptance tests. An explicit config gives stable
