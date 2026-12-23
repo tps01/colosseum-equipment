@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import socket
+import threading
 from dataclasses import dataclass
+from ipaddress import IPv4Address
 from typing import TYPE_CHECKING
 
 import colosseum.context as context_module
@@ -11,10 +14,53 @@ from colosseum.config.loader import ConfigError
 from colosseum.context import get_context
 from colosseum_equipment.api._autoconfig import autoconfig
 from colosseum_equipment.autoconfig.discovery import discover_equipment_config
+from colosseum_equipment.exceptions import EquipmentConnectionError
 from colosseum_equipment.network import IPv4NetworkBinding
+from colosseum_equipment.transports.http import HttpTransport
 
 if TYPE_CHECKING:
     from pathlib import Path
+
+_BENCH_BINDING = IPv4NetworkBinding(
+    interface="eth0",
+    address="192.168.100.1",
+    network="192.168.100.0",
+    prefix=24,
+)
+_CLASSIC_XML = "<datavalues><relaystate>0</relaystate></datavalues>"
+_X410_JSON = '{"relay1":"0","vin":"12.2"}'
+
+
+@pytest.fixture(autouse=True)
+def _isolate_http_relay_scan(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        "colosseum_equipment.autoconfig.discovery.list_ipv4_network_bindings",
+        lambda: [],
+    )
+
+
+class _RelayHttpStub:
+    def __init__(
+        self,
+        base_url: str,
+        *,
+        timeout: float = 5.0,
+        username: str = "",
+        password: str = "",
+        bodies: dict[str, str] | None = None,
+    ) -> None:
+        _ = timeout, username, password
+        self.base_url = base_url
+        self._bodies = bodies or {}
+        self.closed = False
+
+    def query(self, path: str) -> str:
+        if path not in self._bodies:
+            raise EquipmentConnectionError(f"missing {path} at {self.base_url}")
+        return self._bodies[path]
+
+    def close(self) -> None:
+        self.closed = True
 
 
 class _FakeInstrument:
@@ -898,7 +944,9 @@ def test_tcpip_scan_skips_blacklisted_and_assigned_addresses(monkeypatch, timeou
     )
     assert [row.resource for row in result.assignments] == [listed]
     assert sorted(attempts) == [
-        (host, port, connect_timeout) for host in ("192.168.0.97", "192.168.0.99") for port in (111, 4880)
+        (host, port, connect_timeout)
+        for host in ("192.168.0.97", "192.168.0.99")
+        for port in (80, 111, 4880)
     ]
     assert rm.open_kwargs[-1]["open_timeout"] == int(timeout * 1000)
 
@@ -1062,3 +1110,163 @@ def test_unresponsive_com_port_is_skipped_instead_of_hanging(monkeypatch) -> Non
     release.set()
     assert not worker.is_alive(), "autoconfig blocked on a COM port that never opened"
     assert done == ["ok"]
+
+
+def _patch_relay_http(monkeypatch: pytest.MonkeyPatch, bodies_by_host: dict[str, dict[str, str]]) -> None:
+    def factory(base_url: str, **kwargs: object) -> _RelayHttpStub:
+        host = base_url.removeprefix("http://").rstrip("/")
+        return _RelayHttpStub(base_url, bodies=bodies_by_host.get(host, {}), **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr("colosseum_equipment.autoconfig.discovery.HttpTransport", factory)
+
+
+def test_default_http_scan_finds_classic_webrelay(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        "colosseum_equipment.autoconfig.tcpip_scan._cached_ipv4_neighbors",
+        lambda: {IPv4Address("192.168.100.200")},
+    )
+    monkeypatch.setattr(
+        "colosseum_equipment.autoconfig.tcpip_scan._reachable",
+        lambda host, port, timeout: port == 80,
+    )
+    _patch_relay_http(monkeypatch, {"192.168.100.200": {"state.xml": _CLASSIC_XML}})
+    result = _discover(_FakeResourceManager({}), network_bindings=[_BENCH_BINDING])
+    row = result.raw["equipment"]["relay"]
+    row = row[0] if isinstance(row, list) else row
+    assert row["model"] == "controlbyweb-webrelay"
+    assert row["resource"] == "http://192.168.100.200"
+    assert row["relay_id"] == 1
+
+
+def test_http_scan_finds_x410_from_state_json(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        "colosseum_equipment.autoconfig.tcpip_scan._cached_ipv4_neighbors",
+        lambda: {IPv4Address("192.168.100.201")},
+    )
+    monkeypatch.setattr(
+        "colosseum_equipment.autoconfig.tcpip_scan._reachable",
+        lambda host, port, timeout: port == 80,
+    )
+    _patch_relay_http(monkeypatch, {"192.168.100.201": {"state.json": _X410_JSON}})
+    result = _discover(_FakeResourceManager({}), network_bindings=[_BENCH_BINDING])
+    row = result.raw["equipment"]["relay"]
+    row = row[0] if isinstance(row, list) else row
+    assert row["model"] == "controlbyweb-x410"
+    assert row["resource"] == "http://192.168.100.201"
+
+
+def test_http_scan_skips_unrelated_html(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        "colosseum_equipment.autoconfig.tcpip_scan._cached_ipv4_neighbors",
+        lambda: {IPv4Address("192.168.100.202")},
+    )
+    monkeypatch.setattr(
+        "colosseum_equipment.autoconfig.tcpip_scan._reachable",
+        lambda host, port, timeout: port == 80,
+    )
+    _patch_relay_http(
+        monkeypatch,
+        {"192.168.100.202": {"state.json": "<html>ui</html>", "state.xml": "<html>ui</html>"}},
+    )
+    with pytest.raises(ConfigError, match="no classifiable instruments"):
+        _discover(_FakeResourceManager({}), network_bindings=[_BENCH_BINDING])
+
+
+def test_http_scan_skips_blacklisted_and_assigned_tcpip(monkeypatch: pytest.MonkeyPatch) -> None:
+    listed = "TCPIP0::192.168.100.10::INSTR"
+    attempts: list[tuple[str, int]] = []
+    monkeypatch.setattr(
+        "colosseum_equipment.autoconfig.tcpip_scan._cached_ipv4_neighbors",
+        lambda: {
+            IPv4Address("192.168.100.10"),
+            IPv4Address("192.168.100.20"),
+            IPv4Address("192.168.100.200"),
+        },
+    )
+
+    def reachable(host: str, port: int, timeout: float) -> bool:
+        _ = timeout
+        attempts.append((host, port))
+        return port == 80
+
+    monkeypatch.setattr("colosseum_equipment.autoconfig.tcpip_scan._reachable", reachable)
+    _patch_relay_http(monkeypatch, {"192.168.100.200": {"state.xml": _CLASSIC_XML}})
+    result = _discover(
+        _FakeResourceManager({listed: "Keysight Technologies,N5182B,1,1"}),
+        network_bindings=[
+            _BENCH_BINDING,
+            IPv4NetworkBinding("eth1", "192.168.100.20", "192.168.100.20", 32),
+        ],
+        blacklist="eth1",
+    )
+    assert result.raw["equipment"]["vsg"][0]["resource"] == listed
+    relay = result.raw["equipment"]["relay"]
+    relay = relay[0] if isinstance(relay, list) else relay
+    assert relay["resource"] == "http://192.168.100.200"
+    assert ("192.168.100.10", 80) not in attempts
+    assert ("192.168.100.20", 80) not in attempts
+    assert ("192.168.100.200", 80) in attempts
+
+
+def test_exhaustive_http_scan_uses_subnet_hosts_not_only_arp(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        "colosseum_equipment.autoconfig.tcpip_scan._cached_ipv4_neighbors",
+        lambda: pytest.fail("an exhaustive scan should not read the ARP cache"),
+    )
+    monkeypatch.setattr(
+        "colosseum_equipment.autoconfig.tcpip_scan._reachable",
+        lambda host, port, timeout: host == "192.168.100.200" and port == 80,
+    )
+    _patch_relay_http(monkeypatch, {"192.168.100.200": {"state.xml": _CLASSIC_XML}})
+    result = _discover(
+        _FakeResourceManager({}),
+        subnets="192.168.100.200/32",
+        exhaustive=True,
+    )
+    row = result.raw["equipment"]["relay"]
+    row = row[0] if isinstance(row, list) else row
+    assert row["resource"] == "http://192.168.100.200"
+
+
+def test_http_scan_accepts_headerless_webrelay_xml(monkeypatch: pytest.MonkeyPatch) -> None:
+    xml = b'<?xml version="1.0" encoding="utf-8"?>\n<datavalues><relaystate>1</relaystate></datavalues>\n'
+    server = socket.socket()
+    server.bind(("127.0.0.1", 0))
+    server.listen(5)
+    port = server.getsockname()[1]
+
+    def serve() -> None:
+        while True:
+            try:
+                conn, _addr = server.accept()
+            except OSError:
+                return
+            conn.recv(4096)
+            conn.sendall(xml)
+            conn.close()
+
+    thread = threading.Thread(target=serve, daemon=True)
+    thread.start()
+    monkeypatch.setattr(
+        "colosseum_equipment.autoconfig.tcpip_scan._cached_ipv4_neighbors",
+        lambda: {IPv4Address("192.168.100.200")},
+    )
+    monkeypatch.setattr(
+        "colosseum_equipment.autoconfig.tcpip_scan._reachable",
+        lambda host, port, timeout: port == 80,
+    )
+
+    def factory(base_url: str, **kwargs: object) -> HttpTransport:
+        _ = base_url
+        return HttpTransport(f"http://127.0.0.1:{port}", timeout=float(kwargs.get("timeout", 2.0)))
+
+    monkeypatch.setattr("colosseum_equipment.autoconfig.discovery.HttpTransport", factory)
+    try:
+        result = _discover(_FakeResourceManager({}), network_bindings=[_BENCH_BINDING])
+    finally:
+        server.close()
+        thread.join(timeout=2.0)
+    row = result.raw["equipment"]["relay"]
+    row = row[0] if isinstance(row, list) else row
+    assert row["model"] == "controlbyweb-webrelay"
+    assert row["resource"] == "http://192.168.100.200"

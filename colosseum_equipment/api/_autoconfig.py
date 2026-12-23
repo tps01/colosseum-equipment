@@ -53,7 +53,7 @@ def autoconfig(
     subnets: str | list[str] | None = None,
     exhaustive: bool = False,
 ) -> ConfigStore:
-    """Scan VISA ``?*INSTR`` and serial COM ports; build equipment config.
+    """Scan VISA ``?*INSTR``, serial COM ports, and HTTP relays; build equipment config.
 
     Serial ASRL/COM ports try bare ``IDN?``, then Genesys ``ADR 6`` + ``IDN?`` if
     needed, then ``*IDN?`` across common bauds. VISA ASRL sessions enable CR
@@ -62,7 +62,9 @@ def autoconfig(
     ``qm=True`` / ``gnss=True`` to enable them after IDN fails. Pass
     ``gpib_scan=True`` to probe ``GPIB0`` primary addresses ``0``–``30`` when
     ``list_resources`` returned no GPIB names but a linux-gpib board appears
-    present. FTDI adapters are not discovered.
+    present. ControlByWeb WebRelay and X-410 modules are probed over HTTP on
+    local ARP-cache neighbors, and on ``subnets`` hosts when those are supplied.
+    FTDI adapters are not discovered.
 
     When a config is already loaded, discovered ``equipment`` replaces that table
     only. Other top-level tables (for example messaging, ``io``,
@@ -94,7 +96,8 @@ def autoconfig(
         to addresses in the local ARP cache.
     :type subnets: str | list[str] | None, optional
     :param exhaustive: Check every usable address in the supplied subnets instead
-        of using the ARP cache. Only applies when subnets are provided.
+        of using the ARP cache. Applies to the VISA TCPIP search and the HTTP
+        relay search on those subnets. Local ARP HTTP relay probing still runs.
     :type exhaustive: bool, optional
 
     :returns: Normalized configuration store for discovered equipment.
