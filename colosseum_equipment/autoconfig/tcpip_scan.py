@@ -1,4 +1,4 @@
-"""Find reachable standard VISA Ethernet endpoints in an explicit bench subnet."""
+"""Find reachable VISA Ethernet endpoints and HTTP relay hosts on IPv4 benches."""
 
 from __future__ import annotations
 
@@ -20,6 +20,7 @@ if TYPE_CHECKING:
     from ipaddress import IPv4Network
 
 _ENDPOINTS = ((111, "inst0"), (4880, "hislip0"))
+_HTTP_PORT = 80
 _SCAN_WORKERS = 32
 _MAX_CONNECT_TIMEOUT_S = 0.2
 _ARP_COMPLETE = 0x02
@@ -90,3 +91,20 @@ def reachable_resources(hosts: Iterable[IPv4Address], timeout: float) -> Iterato
     with ThreadPoolExecutor(max_workers=_SCAN_WORKERS) as executor:
         while batch := list(islice(remaining, _SCAN_WORKERS)):
             yield from executor.map(probe, batch)
+
+
+def reachable_http_hosts(hosts: Iterable[IPv4Address], timeout: float) -> Iterator[IPv4Address]:
+    """Yield hosts whose TCP port 80 accepts a connection, in input order."""
+    remaining = iter(hosts)
+    probe_timeout = min(timeout, _MAX_CONNECT_TIMEOUT_S)
+
+    def _open(address: IPv4Address) -> IPv4Address | None:
+        if _reachable(str(address), _HTTP_PORT, probe_timeout):
+            return address
+        return None
+
+    with ThreadPoolExecutor(max_workers=_SCAN_WORKERS) as executor:
+        while batch := list(islice(remaining, _SCAN_WORKERS)):
+            for address in executor.map(_open, batch):
+                if address is not None:
+                    yield address

@@ -18,7 +18,7 @@ class AutoconfigProgress(Protocol):
 def log_scan_start(logger: AutoconfigProgress | None) -> None:
     if logger is None:
         return
-    logger.info("Autoconfig scan starting (VISA INSTR + serial COM)")
+    logger.info("Autoconfig scan starting (VISA INSTR + serial COM + HTTP relays)")
 
 
 def log_probing(logger: AutoconfigProgress | None, target: str, *, baud: int | None = None) -> None:

@@ -23,7 +23,8 @@ and serial COM (Genesys bare ``IDN?`` with CR on ASRL; opt-in ``qm=True`` /
 ``gnss=True`` for Fluke ``QM`` and GNSS after IDN misses); review
 its generated configuration before enabling outputs. Opt-in ``gpib_scan=True``
 sweeps GPIB primary addresses when the board is present but enumeration is
-empty. Configure FTDI adapters manually.
+empty. ControlByWeb WebRelay and X-410 modules are probed over HTTP on local
+ARP-cache neighbors. Configure FTDI adapters manually.
 
 On Linux, an ASRL device path and its serial symlinks are treated as the
 same port. Autoconfig keeps the resource or port that first identifies the
@@ -37,11 +38,15 @@ on Windows and Linux. Pass ``exhaustive=True`` to check every usable address
 in the supplied subnets, including instruments absent from the cache.
 Both modes check standard VXI-11
 (``inst0``, TCP port 111 for the port mapper) and HiSLIP (``hislip0``,
-TCP port 4880) endpoints. It respects the subnet blacklist and skips IPv4
+TCP port 4880) endpoints. The same host set is also checked on TCP port 80
+for ControlByWeb ``state.json`` / ``state.xml``. Default ``autoconfig()``
+HTTP-probes ARP-cache neighbors on local IPv4 interface subnets even when
+``subnets`` is omitted. It respects the subnet blacklist and skips IPv4
 addresses already identified. Each TCP port check uses at most 200 ms, or
 less if the requested probe timeout is shorter. Only instruments with a
 classifiable identity are added, using the resource string that responded. Raw SCPI socket
-resources and nonstandard endpoints still require explicit configuration.
+resources, password-protected relays, HTTPS, and nonstandard HTTP ports still
+require explicit configuration.
 
 What support means
 ------------------
@@ -102,8 +107,9 @@ name does not establish those capabilities.
 Autoconfig
 ----------
 
-``col.equipment.autoconfig()`` scans VISA ``?*INSTR`` resources and local COM
-ports, logging each assignment as it happens. Serial ports try bare ``IDN?``
+``col.equipment.autoconfig()`` scans VISA ``?*INSTR`` resources, local COM
+ports, and ControlByWeb HTTP relays on local ARP neighbors, logging each
+assignment as it happens. Serial ports try bare ``IDN?``
 then, for Genesys, ``ADR 6`` + ``IDN?`` (default bus address) before ``*IDN?``;
 VISA ASRL sessions use CR termination.
 Hard ASRL open errors (for example parity) abort further baud tries on that

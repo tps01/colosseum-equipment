@@ -30,29 +30,36 @@ def instrument_config(kind: str, config: dict[str, Any], model: str) -> dict[str
     return resolved
 
 
-def _resolve_relay_model(transport: object) -> str:
+def probe_relay_model(transport: object, *, log_failures: bool = True) -> str | None:
+    """Return a ControlByWeb relay slug from ``state.json`` then ``state.xml``."""
     from colosseum_equipment.instruments.relay.controlbyweb import classify_relay_probe
 
     query = getattr(transport, "query", None)
     if not callable(query):
-        return "generic"
+        return None
     json_body: str | None = None
     xml_body: str | None = None
     try:
         json_body = str(query("state.json"))
     except Exception as exc:
-        _logger.warning("equipment.relay state.json probe failed: %s", exc)
+        if log_failures:
+            _logger.warning("equipment.relay state.json probe failed: %s", exc)
     hit = classify_relay_probe(json_body, None)
     if hit:
         return hit
     try:
         xml_body = str(query("state.xml"))
     except Exception as exc:
-        _logger.warning("equipment.relay state.xml probe failed: %s", exc)
+        if log_failures:
+            _logger.warning("equipment.relay state.xml probe failed: %s", exc)
     hit = classify_relay_probe(None, xml_body)
     if hit and hit in registered_models("relay"):
         return hit
-    return "generic"
+    return None
+
+
+def _resolve_relay_model(transport: object) -> str:
+    return probe_relay_model(transport) or "generic"
 
 
 def _resolve_gnss_model(transport: object) -> str:
