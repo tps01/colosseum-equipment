@@ -169,6 +169,7 @@ def test_process_exit_auto_finalize_closes_once(unit_runtime_context) -> None:
 
 def test_toml_settings_apply_once_before_enable_and_cached_reuse_preserves_commands(unit_runtime_context, monkeypatch):
     from colosseum_equipment import connections
+
     from tests.support.stubs import RfStubTransport
 
     transport = RfStubTransport()

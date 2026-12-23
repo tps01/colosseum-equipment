@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
-
 from colosseum_equipment.instruments.gnss.messages import (
     LOGICAL_PVT,
     LOGICAL_SAT,
@@ -21,10 +20,13 @@ from colosseum_equipment.instruments.gnss.plots import (
 from colosseum_equipment.instruments.gnss.ubx import (
     CLS_NAV,
     ID_NAV_STATUS,
-    parse_nav_status,
     parse_nav_sat,
+    parse_nav_status,
     parse_rxm_rawx,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def test_resolve_logical_message_aliases() -> None:

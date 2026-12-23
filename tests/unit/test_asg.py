@@ -62,6 +62,7 @@ def test_generic_asg_config_bootstrap() -> None:
 @pytest.mark.parametrize('enabled', [True, False])
 def test_declared_generator_output_applies_after_setpoints(kind, enabled):
     from colosseum_equipment.instruments.factory import build_instrument
+
     from tests.support.stubs import RfStubTransport
 
     transport = RfStubTransport()

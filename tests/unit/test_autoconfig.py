@@ -116,10 +116,13 @@ class _FakeInstrument:
             if self._fail_bare:
                 raise TimeoutError("bare timeout")
             # Without a prior ADR, emulate the short reject seen on cold Genesys.
-            if not any(p.startswith(b"ADR ") for p in self.raw[:-1]):
-                if self._bare and "LAMBDA" in self._bare.upper():
-                    self._pending = "ERR\r"
-                    return
+            if (
+                not any(p.startswith(b"ADR ") for p in self.raw[:-1])
+                and self._bare
+                and "LAMBDA" in self._bare.upper()
+            ):
+                self._pending = "ERR\r"
+                return
             self._pending = self._bare + "\r"
             return
         if payload == b"QM\r":

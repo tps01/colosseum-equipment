@@ -172,10 +172,10 @@ def test_measurement_api_reference_power_forwarding(unit_runtime_context, monkey
     ("fwhm", "max"), ("occupied_power", "max"), ("half_prominence", "max"),
 ])
 def test_annotated_measurement_plot(unit_runtime_context, monkeypatch, tmp_path, measurement, method, reference):
-    from matplotlib.backends.backend_agg import FigureCanvasAgg
-    from matplotlib.figure import Figure
     from colosseum_equipment.instruments.speca import generic
     from colosseum_equipment.instruments.speca.bandwidth import bandwidth_edges_hz
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    from matplotlib.figure import Figure
 
     frequencies = [0, 10, 20, 30, 40]
     amplitudes = [-10, -3.01029995664, 0, -3.01029995664, -10]
@@ -232,8 +232,8 @@ def test_annotated_measurement_plot(unit_runtime_context, monkeypatch, tmp_path,
 
 @pytest.mark.plot
 def test_close_frequency_plot_labels_are_distinguishable(tmp_path, monkeypatch):
-    from matplotlib.figure import Figure
     from colosseum_equipment.instruments.speca.trace_plot import _write_trace_plot
+    from matplotlib.figure import Figure
 
     figures = []
     original_save = Figure.savefig
@@ -254,8 +254,8 @@ def test_close_frequency_plot_labels_are_distinguishable(tmp_path, monkeypatch):
 @pytest.mark.plot
 def test_index_only_plot_preserves_global_style(tmp_path, monkeypatch):
     import matplotlib as mpl
-    from matplotlib.figure import Figure
     from colosseum_equipment.instruments.speca.trace_plot import write_trace_plot
+    from matplotlib.figure import Figure
 
     csv_path = tmp_path / "index.csv"
     csv_path.write_text("index,amplitude_dbm\n0,-30\n1,-10\n2,-30\n")

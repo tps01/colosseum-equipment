@@ -110,22 +110,26 @@ def test_transfer_settings_restore_exact_state_on_success_or_partial_failure(fai
 
 
 def test_transfer_snapshot_failure_changes_nothing():
+    from unittest.mock import Mock
+
     from colosseum_equipment.exceptions import EquipmentCapabilityError
     from colosseum_equipment.protocols.scpi import SCPIHelper
-    from unittest.mock import Mock
 
     transport = Mock()
     transport.query.side_effect = ['REAL,64', OSError('unsupported source query')]
-    with pytest.raises(EquipmentCapabilityError, match='snapshot'):
-        with SCPIHelper(transport).temporary_settings(('FORM', 'ASC'), ('SOURCE', 'CH1')):
-            pytest.fail('transfer ran without a restorable snapshot')
+    with (
+        pytest.raises(EquipmentCapabilityError, match='snapshot'),
+        SCPIHelper(transport).temporary_settings(('FORM', 'ASC'), ('SOURCE', 'CH1')),
+    ):
+        pytest.fail('transfer ran without a restorable snapshot')
     transport.write.assert_not_called()
 
 
 def test_restore_failure_is_reported_and_other_settings_still_restore():
+    from unittest.mock import Mock
+
     from colosseum_equipment.exceptions import EquipmentResponseError
     from colosseum_equipment.protocols.scpi import SCPIHelper
-    from unittest.mock import Mock
 
     transport = Mock()
     transport.query.side_effect = ['REAL,64', 'CH2']
@@ -135,15 +139,18 @@ def test_restore_failure_is_reported_and_other_settings_still_restore():
             raise OSError('disconnected during restoration')
 
     transport.write.side_effect = write
-    with pytest.raises(EquipmentResponseError, match='restore'):
-        with SCPIHelper(transport).temporary_settings(('FORM', 'ASC'), ('SOURCE', 'CH1')):
-            pass
+    with (
+        pytest.raises(EquipmentResponseError, match='restore'),
+        SCPIHelper(transport).temporary_settings(('FORM', 'ASC'), ('SOURCE', 'CH1')),
+    ):
+        pass
     assert transport.write.call_args.args == ('FORM REAL,64',)
 
 
 def test_transfer_restores_scope_settings_when_responses_include_headers():
-    from colosseum_equipment.protocols.scpi import SCPIHelper
     from unittest.mock import Mock, call
+
+    from colosseum_equipment.protocols.scpi import SCPIHelper
 
     transport = Mock()
     transport.query.side_effect = [':HEADER 1', ':DATA:SOURCE CH2']
@@ -155,8 +162,9 @@ def test_transfer_restores_scope_settings_when_responses_include_headers():
 
 
 def test_numeric_read_does_not_mistake_channel_in_echoed_header_for_value():
-    from colosseum_equipment.protocols.scpi import SCPIHelper
     from unittest.mock import Mock
+
+    from colosseum_equipment.protocols.scpi import SCPIHelper
 
     transport = Mock()
     transport.query.return_value = ':CH1:SCALE 2.5'

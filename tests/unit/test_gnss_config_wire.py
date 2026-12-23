@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import time
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from colosseum_equipment.exceptions import EquipmentCapabilityError
@@ -29,6 +29,9 @@ from colosseum_equipment.instruments.gnss.ubx_config import (
     parse_ucenter_txt,
     valget_payload_to_valset,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 class _ByteTransport:
@@ -153,7 +156,6 @@ def test_ublox_save_config_legacy(tmp_path: Path, unit_runtime_context) -> None:
     # Pad empty reads for other polls
     transport = _ByteTransport(responses + [b""] * 40)
     instrument = build_instrument("gnss", 1, {"model": "ublox-m8"}, transport)
-    out = tmp_path / "export.txt"
     # save writes under resolve_artifact_path — use relative path under run dir
     path = instrument.save_config("configs/m8_export.txt")
     assert path.is_file()
@@ -171,9 +173,12 @@ def test_wire_capture_generic(unit_runtime_context) -> None:
         instrument.start_logging("gnss/session.nmea", key="wire_test")
         deadline = time.monotonic() + 2.0
         while time.monotonic() < deadline:
-            if instrument._wire_log_path and instrument._wire_log_path.is_file():
-                if instrument._wire_log_path.stat().st_size > 0:
-                    break
+            if (
+                instrument._wire_log_path
+                and instrument._wire_log_path.is_file()
+                and instrument._wire_log_path.stat().st_size > 0
+            ):
+                break
             time.sleep(0.05)
     finally:
         instrument.stop_logging()

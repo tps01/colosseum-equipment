@@ -259,7 +259,7 @@ def test_evaluate_keep_inside_and_outside() -> None:
 def test_evaluate_mask_file_csv(tmp_path: Path) -> None:
     csv_path = tmp_path / "trace.csv"
     csv_path.write_text(
-        "frequency_hz,amplitude_dbm\n" "1000000000,-50\n" "1050000000,-35\n",
+        "frequency_hz,amplitude_dbm\n1000000000,-50\n1050000000,-35\n",
         encoding="utf-8",
     )
     mask = validate_mask(_freq_mask())
@@ -371,7 +371,7 @@ def test_speca_verify_mask_api_pass_fail(unit_runtime_context, tmp_path: Path) -
 
     csv_path = tmp_path / "wifi.csv"
     csv_path.write_text(
-        "frequency_hz,amplitude_dbm\n" "1000000000,-50\n" "1050000000,-55\n",
+        "frequency_hz,amplitude_dbm\n1000000000,-50\n1050000000,-55\n",
         encoding="utf-8",
     )
     mask_path = tmp_path / "mask.json"
@@ -415,7 +415,7 @@ def test_oscope_verify_mask_api(unit_runtime_context, tmp_path: Path) -> None:
 
     csv_path = tmp_path / "wave.csv"
     csv_path.write_text(
-        "time_s,voltage_v\n" "0.0,0.05\n" "5e-6,1.0\n",
+        "time_s,voltage_v\n0.0,0.05\n5e-6,1.0\n",
         encoding="utf-8",
     )
     mask_path = tmp_path / "pulse.json"
