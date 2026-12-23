@@ -84,7 +84,7 @@ def test_broadcastable_preserves_signature_and_docstring() -> None:
     """Static tools and inspect should see the wrapped API, not **kwargs: object."""
     params = inspect.signature(psu_api.set_output).parameters
     # @command may append ``optional``; core params must still be present.
-    assert ["psu_id", "enabled", "channel"] == [n for n in params if n != "optional"]
+    assert [n for n in params if n != "optional"] == ["psu_id", "enabled", "channel"]
     assert params["psu_id"].kind is inspect.Parameter.KEYWORD_ONLY
     assert params["enabled"].kind is inspect.Parameter.KEYWORD_ONLY
     assert params["channel"].default == 1

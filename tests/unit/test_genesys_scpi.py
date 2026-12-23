@@ -31,7 +31,7 @@ def test_genesys_uses_output_state_and_colon_source_commands() -> None:
             "SOUR:MOD?": "CV",
             ":VOLT:PROT:LEV?": "15.000000",
             ":CURR:PROT:STAT?": "OFF",
-        }
+        },
     )
     supply.set_voltage(12.5)
     supply.set_current_limit(1.25)

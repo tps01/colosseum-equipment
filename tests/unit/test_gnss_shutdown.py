@@ -4,10 +4,10 @@ import io
 import threading
 
 import pytest
-
 from colosseum_equipment.exceptions import EquipmentTimeoutError
 from colosseum_equipment.instruments.gnss.generic import GenericGnss
 from colosseum_equipment.instruments.gnss.listener import GnssListener
+
 from tests.support.stubs import StubTransport
 
 

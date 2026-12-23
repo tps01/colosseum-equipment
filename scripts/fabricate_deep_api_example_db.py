@@ -38,7 +38,7 @@ def insert_meas(
     domain: str,
     command: str,
     key: str,
-    value,
+    value: object,
     row_index: int = 0,
     units: str | None = None,
     artifact_path: str | None = None,
@@ -71,7 +71,7 @@ def insert_cmd(
     domain: str,
     command: str,
     key: str,
-    result,
+    result: object,
     status: str = "PASS",
     optional: bool = False,
     message: str = "",
@@ -104,9 +104,9 @@ def insert_verify(
     domain: str,
     command: str,
     key: str,
-    expected,
-    actual,
-    tolerance=None,
+    expected: object,
+    actual: object,
+    tolerance: object = None,
     compare_op: str = "within",
     status: str = "PASS",
     optional: bool = False,
@@ -1305,8 +1305,10 @@ def main() -> Path:
             "INSERT INTO run_metadata (key, value) VALUES (?, ?)",
             (
                 "description",
-                "Fabricated demo of deep instrument API evidence "
-                "(GNSS soak, oscope capture, power bench, RF, routing).",
+                (
+                    "Fabricated demo of deep instrument API evidence "
+                    "(GNSS soak, oscope capture, power bench, RF, routing)."
+                ),
             ),
         )
 

@@ -168,9 +168,16 @@ def _document_controls(app, what, name, obj, options, lines):
         return
     documented = "\\n".join(lines)
     controls = {{
-        "optional": "False by default. True excludes unsuccessful outcomes from the aggregate result; commands and measurements also suppress operation exceptions. A failed optional measurement returns None.",
+        "optional": (
+            "False by default. True excludes unsuccessful outcomes from the aggregate result; "
+            "commands and measurements also suppress operation exceptions. "
+            "A failed optional measurement returns None."
+        ),
         "description": "Verification label in summaries and reports; omitted or blank uses the evidence key.",
-        "requirements": "Requirement identifiers attached to this verification. A comma-separated string or a list; omitted attaches none.",
+        "requirements": (
+            "Requirement identifiers attached to this verification. "
+            "A comma-separated string or a list; omitted attaches none."
+        ),
     }}
     for parameter, description in controls.items():
         if parameter in inspect.signature(obj).parameters and f":param {{parameter}}:" not in documented:
@@ -231,7 +238,10 @@ def _write_index(
         TITLE,
         "=" * len(TITLE),
         "",
-        "Control bench instruments and serial/SCPI connections with ``col.equipment.*``, and bus adapters with ``col.io.*``.",
+        (
+            "Control bench instruments and serial/SCPI connections with ``col.equipment.*``, "
+            "and bus adapters with ``col.io.*``."
+        ),
         "",
         f"`Colosseum core documentation hub <{HUB_URL}>`__",
         "",

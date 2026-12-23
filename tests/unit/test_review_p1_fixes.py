@@ -3,15 +3,18 @@
 from __future__ import annotations
 
 import time
-from pathlib import Path
+from typing import TYPE_CHECKING
 from unittest.mock import MagicMock, patch
 
 import pytest
 from colosseum.database import MeasurementRow
+from colosseum_equipment.exceptions import EquipmentResponseError
 from colosseum_equipment.instruments.factory import build_instrument
 from colosseum_equipment.instruments.gnss.nmea import NmeaFix
 from colosseum_equipment.instruments.oscope.generic import _parse_ascii_waveform
-from colosseum_equipment.exceptions import EquipmentResponseError
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 class _ByteTransport:

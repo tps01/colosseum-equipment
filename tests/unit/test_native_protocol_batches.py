@@ -1,11 +1,10 @@
 """Regressions for catalog entries which cannot use the inherited SCPI dialect."""
 
-import struct
 import ctypes as ct
+import struct
 from types import SimpleNamespace
 
 import pytest
-
 from colosseum_equipment.exceptions import EquipmentCapabilityError, EquipmentResponseError
 from colosseum_equipment.instruments.factory import build_instrument
 
@@ -126,6 +125,7 @@ def test_rcm_requires_topology_and_does_not_guess_generic_limit_queries():
 
 def test_rcm_http_read_preserves_trailing_query_marker(monkeypatch):
     from unittest.mock import MagicMock
+
     from colosseum_equipment.transports import http
     connection = MagicMock()
     connection.getresponse.return_value.status = 200
@@ -407,9 +407,10 @@ def test_rsa_failed_stop_does_not_leave_capture_exportable(monkeypatch, tmp_path
 
 def test_bk_factory_opens_binary_serial_with_9600_baud(monkeypatch):
     from unittest.mock import MagicMock
+
     import pyvisa
-    from colosseum_equipment.transports.factory import open_transport
     from colosseum_equipment.transports import visa
+    from colosseum_equipment.transports.factory import open_transport
     manager = MagicMock()
     session = manager.open_resource.return_value
     monkeypatch.setattr(visa, "_acquire_resource_manager", lambda *args: (manager, False))
@@ -430,6 +431,7 @@ def test_bk_factory_opens_binary_serial_with_9600_baud(monkeypatch):
 @pytest.mark.parametrize("kind,config", [("eload", {"model": "bk-8500", "resource": "USB0::1::INSTR"}), ("attn", {"model": "minicircuits-rcm-ztm", "resource": "USB0::1::INSTR"}), ("rtsa", {"model": "tektronix-rsa306b", "resource": "USB0::1::INSTR"}), ("dmm", {"driver": "rsa-api", "resource": "auto"})])
 def test_native_models_do_not_open_unrelated_visa_endpoints(monkeypatch, kind, config):
     from unittest.mock import MagicMock
+
     from colosseum.exceptions import ProceduralFault
     from colosseum_equipment.transports import visa
     from colosseum_equipment.transports.factory import open_transport

@@ -292,7 +292,7 @@ def test_tds_waveform_decodes_signed_bytes_and_trigger_offset():
 
 def test_infiniium_clears_stale_ader_then_latches_new_completion():
     scope, io = instrument(
-        "oscope", "keysight-dsaz204a", {"ADER?": ["1", "0", "1"], "CHAN1:UNIT?": "VOLT", "MEAS:VPP? CHAN1": "2"}
+        "oscope", "keysight-dsaz204a", {"ADER?": ["1", "0", "1"], "CHAN1:UNIT?": "VOLT", "MEAS:VPP? CHAN1": "2"},
     )
     scope.arm_single()
     assert io.events == ["STOP", "ADER?", "SING"]
@@ -441,7 +441,7 @@ def test_spike_rejects_incomplete_iq_before_creating_artifact(tmp_path):
 
 
 @pytest.mark.parametrize(
-    "block", [b"#", b"#0abc", b"#Aabc", b"#21", b"#2xxabc", b"#15abc", b"#15helloJUNK", b"#131,2,3"]
+    "block", [b"#", b"#0abc", b"#Aabc", b"#21", b"#2xxabc", b"#15abc", b"#15helloJUNK", b"#131,2,3"],
 )
 def test_binary_block_rejects_malformed_or_truncated_records(block):
     from colosseum_equipment.protocols.scpi import parse_definite_length_block
