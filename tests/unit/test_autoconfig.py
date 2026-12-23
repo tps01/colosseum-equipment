@@ -727,7 +727,7 @@ def test_autoconfig_populates_config_store(monkeypatch: pytest.MonkeyPatch) -> N
 def test_autoconfig_preserves_non_equipment_sections(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Prior load_config tables outside equipment survive rediscovery."""
+    """Prior load_config tables outside equipment, and unscanned equipment kinds, survive rediscovery."""
     import colosseum_equipment.api._autoconfig as autoconfig_module
     from colosseum.config.loader import apply_raw_config
     from colosseum.context import init_context
@@ -739,6 +739,8 @@ def test_autoconfig_preserves_non_equipment_sections(
         {
             "equipment": {
                 "psu": [{"psu_id": 1, "resource": "SIM::OLD", "driver": "sim"}],
+                "serial": [{"serial_id": 1, "port": "COM9", "driver": "sim"}],
+                "jtag": [{"jtag_id": 1, "driver": "sim"}],
             },
             "io": {
                 "i2c": [{"i2c_id": 1, "driver": "sim"}],
@@ -767,6 +769,8 @@ def test_autoconfig_preserves_non_equipment_sections(
     store = autoconfig(timeout=1.0)
     assert store.require_item("equipment.dmm", 1)["model"] == "keysight-edu34450a"
     assert store.list_items("equipment.psu") == []
+    assert store.require_item("equipment.serial", 1)["port"] == "COM9"
+    assert store.require_item("equipment.jtag", 1)["driver"] == "sim"
     assert store.require_item("io.i2c", 1)["driver"] == "sim"
     assert store.get_section("messaging.broker") == {"host": "10.0.0.5", "port": 1883}
     assert store.get_section("colosseum.metadata") == {"location": "Lab-A"}
