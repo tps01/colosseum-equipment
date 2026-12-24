@@ -4,14 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "colosseum-equipment"
-version = "0.33.11"
+version = "0.33.12"
 description = "Colosseum equipment and I/O plugin (instruments, VISA/serial, DIO)"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE"]
 dependencies = [
-  "colosseum-core>=0.18.16,<0.19",
+  "colosseum-core>=0.18.16",
   "hidapi>=0.14,<1",
   "matplotlib>=3.8.4,<4",
   "numpy>=1.24,<3",
