@@ -7,9 +7,11 @@ from unittest.mock import MagicMock
 
 import hid
 import pytest
-
 from colosseum_equipment.exceptions import (
-    EquipmentCapabilityError, EquipmentConnectionError, EquipmentResponseError, EquipmentTimeoutError,
+    EquipmentCapabilityError,
+    EquipmentConnectionError,
+    EquipmentResponseError,
+    EquipmentTimeoutError,
 )
 from colosseum_equipment.instruments.factory import build_instrument
 from colosseum_equipment.transports.factory import open_transport

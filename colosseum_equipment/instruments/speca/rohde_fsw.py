@@ -90,7 +90,7 @@ class RohdeFswSpecA(ModeMarkerSpecA):
         window = self._config.get("window", 1)
         if isinstance(window, bool) or not isinstance(window, int) or not 1 <= window <= 16:
             raise ValueError("FSW window must be an integer 1..16")
-        return window
+        return int(window)
 
     def _marker(self, marker: int) -> str:
         super()._marker(marker)

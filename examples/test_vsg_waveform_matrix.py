@@ -50,7 +50,7 @@ def load_cases() -> list[dict[str, Any]]:
                     int(vsg_id): [float(freq) for freq in freqs]
                     for vsg_id, freqs in by_vsg_raw.items()
                 },
-            }
+            },
         )
     return cases
 
@@ -117,5 +117,5 @@ if __name__ == "__main__":
             str(_CONFIG),
             "--parameters",
             str(_PARAMETERS),
-        ]
+        ],
     )

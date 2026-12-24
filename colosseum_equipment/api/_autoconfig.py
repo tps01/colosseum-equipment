@@ -16,6 +16,7 @@ from colosseum.logging import get_logger
 from colosseum.logging.setup import setup_logging
 
 from colosseum_equipment.autoconfig.discovery import discover_equipment_config
+from colosseum_equipment.autoconfig.idn_registry import KIND_SECTIONS
 from colosseum_equipment.autoconfig.toml_write import TomlWriteError, write_config_toml
 
 _logger = get_logger("colosseum.equipment")
@@ -31,12 +32,15 @@ def _raw_with_discovered_equipment(
     ctx: RuntimeContext,
     discovered: dict[str, Any],
 ) -> dict[str, Any]:
-    """Replace only discovery tables (``equipment``); keep other loaded sections."""
+    """Replace scanned ``equipment`` kinds; keep other loaded sections and kinds."""
     if ctx.config is None:
         return discovered
     merged = deepcopy(ctx.config.raw())
-    for key, value in discovered.items():
-        merged[key] = deepcopy(value)
+    equipment = {
+        kind: rows for kind, rows in merged.get("equipment", {}).items() if kind not in KIND_SECTIONS
+    }
+    equipment.update(deepcopy(discovered["equipment"]))
+    merged["equipment"] = equipment
     return merged
 
 
@@ -66,10 +70,12 @@ def autoconfig(
     local ARP-cache neighbors, and on ``subnets`` hosts when those are supplied.
     FTDI adapters are not discovered.
 
-    When a config is already loaded, discovered ``equipment`` replaces that table
-    only. Other top-level tables (for example messaging, ``io``,
-    ``colosseum.metadata``) stay as loaded. ``export_path`` still writes the
-    discovered equipment TOML alone.
+    When a config is already loaded, discovery replaces the equipment kinds it
+    scans (for example ``psu``, ``dmm``, ``relay``). Loaded ``equipment``
+    sections for other kinds (for example ``serial`` and ``jtag``) and other
+    top-level tables (for example messaging, ``io``, ``colosseum.metadata``)
+    stay as loaded. ``export_path`` still writes the discovered equipment TOML
+    alone.
 
     :param timeout: Probe timeout in seconds. Defaults to 0.5 seconds for VISA
         and 1 second for direct serial and USBTMC probes. TCP port checks in

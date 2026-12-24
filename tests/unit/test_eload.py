@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pytest
-
 from colosseum_equipment.exceptions import EquipmentCapabilityError
 from colosseum_equipment.instruments.eload.agilent_6050 import Agilent6050Eload
 from colosseum_equipment.instruments.eload.chroma_8600 import Chroma8600Eload

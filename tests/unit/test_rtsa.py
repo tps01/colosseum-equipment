@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-import tarfile
 import builtins
+import tarfile
 from typing import TYPE_CHECKING
 from unittest.mock import Mock
 
@@ -169,9 +169,11 @@ def test_measure_sample_rate_rejects_no_tek_record(unit_runtime_context, monkeyp
     monkeypatch.setattr(rtsa, "get_cached_instrument", lambda *args: inst)
     from unittest.mock import patch
 
-    with patch.object(transport, "query", wraps=transport.query) as query:
-        with pytest.raises(EquipmentResponseError, match="No completed IQ record"):
-            rtsa.measure_sample_rate(rtsa_id=1, key="replay_rate")
+    with (
+        patch.object(transport, "query", wraps=transport.query) as query,
+        pytest.raises(EquipmentResponseError, match="No completed IQ record"),
+    ):
+        rtsa.measure_sample_rate(rtsa_id=1, key="replay_rate")
     query.assert_called_once_with("FETCh:RFIN:RECord:IDS?")
 
 
@@ -211,14 +213,14 @@ def test_unsupported_sample_rate_refuses_without_writes(model):
 
 
 def test_sample_rate_parameters_and_broadcast(unit_runtime_context, monkeypatch):
-    from colosseum_equipment.api import rtsa
-    from colosseum_equipment.api import _broadcast
+    from colosseum_equipment.api import _broadcast, rtsa
     from colosseum_equipment.exceptions import EquipmentError
 
     transports = [RfStubTransport() for _ in range(3)]
     instruments = [build_instrument("rtsa", i + 1, {"model": model}, transport)
                    for i, (model, transport) in enumerate(zip(
-                       ["signalhound-bb60c-spike", "generic", "signalhound-sm200c-spike"], transports))]
+                       ["signalhound-bb60c-spike", "generic", "signalhound-sm200c-spike"], transports,
+                       strict=True))]
     monkeypatch.setattr(rtsa, "get_cached_instrument", lambda kind, index: instruments[index - 1])
     monkeypatch.setattr(_broadcast, "resolve_equipment_ids", lambda *args: [1, 2, 3])
     unit_runtime_context.parameters_map = {"iq_rate": {"sample_rate_hz": 2e6}}

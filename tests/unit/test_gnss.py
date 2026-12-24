@@ -334,9 +334,12 @@ def test_start_logging_captures_partial_visa_sized_reads(unit_runtime_context) -
         instrument.start_logging("gnss/partial.nmea", key="partial")
         deadline = time.monotonic() + 2.0
         while time.monotonic() < deadline:
-            if instrument._wire_log_path and instrument._wire_log_path.is_file():
-                if instrument._wire_log_path.stat().st_size > 0:
-                    break
+            if (
+                instrument._wire_log_path
+                and instrument._wire_log_path.is_file()
+                and instrument._wire_log_path.stat().st_size > 0
+            ):
+                break
             time.sleep(0.05)
     finally:
         instrument.stop_logging()

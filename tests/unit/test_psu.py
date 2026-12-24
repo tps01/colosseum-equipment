@@ -40,6 +40,7 @@ def test_wait_for_current_times_out() -> None:
 
 def test_toml_setpoints_precede_output_enable_and_setup_failure_blocks_enable():
     from colosseum_equipment.instruments.factory import build_instrument
+
     from tests.support.stubs import RfStubTransport
 
     transport = RfStubTransport()

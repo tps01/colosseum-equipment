@@ -4,7 +4,6 @@ from __future__ import annotations
 import logging
 
 import pytest
-
 from colosseum_equipment.exceptions import EquipmentCapabilityError, EquipmentResponseError
 from colosseum_equipment.instruments.factory import build_instrument
 from colosseum_equipment.instruments.registry import reset_best_effort_warnings

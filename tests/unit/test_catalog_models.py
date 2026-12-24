@@ -7,7 +7,6 @@ import inspect
 import pkgutil
 
 import pytest
-
 from colosseum_equipment.exceptions import EquipmentCapabilityError
 from colosseum_equipment.instruments.factory import build_instrument
 from colosseum_equipment.instruments.registry import registered_models

@@ -10,6 +10,9 @@ from typing import Any
 
 from .bindings import IPv4NetworkBinding
 
+# GetAdaptersAddresses reports IPv4 SOCKET_ADDRESS.iSockaddrLength as sizeof(SOCKADDR_IN).
+_SOCKADDR_IN_LEN = 16
+
 
 def _iphlpapi() -> Any:  # noqa: ANN401
     windll = getattr(ctypes, "windll", None)
@@ -85,7 +88,7 @@ def _unicast_ipv4_binding(
     interface: str,
 ) -> IPv4NetworkBinding | None:
     sa = addr_struct.Address
-    if sa.iSockaddrLength < 28 or not sa.lpSockaddr:
+    if sa.iSockaddrLength < _SOCKADDR_IN_LEN or not sa.lpSockaddr:
         return None
     sockaddr = (ctypes.c_ubyte * sa.iSockaddrLength).from_address(sa.lpSockaddr)
     family_value = int.from_bytes(sockaddr[0:2], "little")
@@ -111,14 +114,14 @@ def _walk_unicast_bindings(
     interface: str,
 ) -> list[IPv4NetworkBinding]:
     bindings: list[IPv4NetworkBinding] = []
-    unicast_ptr = adapter.FirstUnicastAddress
+    first = adapter.FirstUnicastAddress
+    unicast_ptr = ctypes.cast(first, ctypes.POINTER(_IP_ADAPTER_UNICAST_ADDRESS)) if first else None
     while unicast_ptr:
-        addr_struct = _IP_ADAPTER_UNICAST_ADDRESS.from_address(unicast_ptr)
+        addr_struct = unicast_ptr.contents
         binding = _unicast_ipv4_binding(addr_struct, interface=interface)
         if binding is not None:
             bindings.append(binding)
-        next_unicast = addr_struct.Next
-        unicast_ptr = next_unicast if next_unicast else None
+        unicast_ptr = addr_struct.Next
     return bindings
 
 

@@ -136,7 +136,7 @@ def test_io_dio_scpi_fallback_write_read(
         {
             "SENS:DIG:DATA?": "10",
             "SYST:ERR?": "0,No error",
-        }
+        },
     )
     monkeypatch.setattr(
         "colosseum_equipment.io.backends.scpi.dio.open_transport",
