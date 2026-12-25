@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import io
+import logging
+import re
 from contextlib import contextmanager
 from unittest.mock import MagicMock, patch
 
@@ -311,6 +314,42 @@ def test_upload_waveform_auto_tcpip_uses_ftp(tmp_path) -> None:
     assert store["blocksize"] == 8192
     assert store["sent"] == payload
     mock_ftp.login.assert_called_once_with(user="anonymous", passwd="")
+
+
+def test_ftp_progress_bar_stays_below_console_logs(tmp_path, monkeypatch) -> None:
+    class Terminal(io.StringIO):
+        def isatty(self) -> bool:
+            return True
+
+    terminal = Terminal()
+    monkeypatch.setattr("sys.stderr", terminal)
+    console = logging.StreamHandler(terminal)
+    console.setFormatter(logging.Formatter("%(message)s"))
+    colosseum_logger = logging.getLogger("colosseum")
+    colosseum_logger.addHandler(console)
+
+    def store_with_log_between_blocks(cmd, fp, blocksize=8192, callback=None, rest=None):
+        payload = fp.read()
+        callback(payload[: len(payload) // 2])
+        colosseum_logger.warning("device message")
+        callback(payload[len(payload) // 2 :])
+
+    mock_ftp = MagicMock()
+    mock_ftp.__enter__.return_value = mock_ftp
+    mock_ftp.storbinary.side_effect = store_with_log_between_blocks
+    waveform = _waveform(tmp_path, b"\x00\x01\x02\x03" * 4)
+    inst, _transport = _esg({"resource": "TCPIP0::192.168.0.10::inst0::INSTR"})
+    try:
+        with patch(
+            "colosseum_equipment.instruments.vsg.waveform_upload.ftplib.FTP",
+            return_value=mock_ftp,
+        ):
+            inst.upload_waveform(str(waveform), "WFM1:IQ.bin")
+    finally:
+        colosseum_logger.removeHandler(console)
+
+    assert re.search(r"device message\n\rFTP IQ\.bin \[#{12}\.{12}\]  50\.0% 8/16", terminal.getvalue())
+    assert console.emit.__func__ is logging.StreamHandler.emit
 
 
 def test_upload_waveform_auto_without_ftp_host_uses_scpi(tmp_path) -> None:
